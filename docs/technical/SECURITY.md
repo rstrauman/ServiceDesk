@@ -1,13 +1,13 @@
 # Security
 
-**Status:** Approved (D-013 – D-018), 2026-12-14. Implementation specifics (headers, CSP policy, cookie SameSite mode) finalized in step 7.
+**Status:** Approved (D-013 – D-018), 2026-12-14. Cookie SameSite mode and starting CSP finalized 2026-12-13 (D-022).
 Authorization rules live in `docs/product/ROLES_PERMISSIONS.md`; this document covers mechanisms.
 
 ## 1. Authentication (D-013)
 
 - **ASP.NET Core Identity** for user store, password hashing, lockout, tokens.
 - **Cookie-based sessions**, same-site deployment (Angular SPA and API on the same origin).
-  - Cookie: `HttpOnly`, `Secure`, `SameSite=Strict` (or `Lax` if email-link flows require it — decide in step 7).
+  - Cookie: `HttpOnly`, `Secure`, `SameSite=Strict` (D-022). Email links open the static SPA shell, which needs no cookie, and the SPA's follow-up API calls are same-site. Each email-link flow gets an end-to-end test.
   - **Antiforgery/XSRF** protection enabled; Angular `HttpClient` XSRF support configured to match.
 - **No JWTs in browser storage.** Token auth can be added later for non-browser clients.
 - API returns `401` for unauthenticated requests (no redirects to a login page from API endpoints).
@@ -59,6 +59,10 @@ Recorded in MVP: login success/failure, lockout, password reset requested/comple
 - Baseline: **OWASP ASVS Level 1** (N-12).
 - Rate limiting (ASP.NET Core rate limiter) on login, registration, password reset, and invite acceptance.
 - Security headers: CSP, HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, frame-ancestors restriction.
+- Starting CSP (D-022):
+  `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.
+  - `style-src 'unsafe-inline'` is an accepted trade-off: Angular and Material inject component styles. Hardening option: Angular `ngCspNonce` with a per-request nonce.
+  - No CDNs; fonts are self-hosted.
 - Server-side validation of every input; client validation is UX only.
 - Parameterized data access only (EF Core); no string-concatenated SQL.
 - Automated dependency vulnerability alerts (Dependabot / `dotnet list package --vulnerable` / `npm audit`).

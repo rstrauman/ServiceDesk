@@ -23,6 +23,11 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-016 | MFA, SSO, email change, breached-password checks | Deferred | 2026-12-14 |
 | D-017 | Non-functional requirements N-1 – N-14 | Approved | 2026-12-14 |
 | D-018 | Accepted gaps: GDPR erasure, attachment malware scanning | Deferred | 2026-12-14 |
+| D-019 | Technology version set (.NET 10 LTS, Angular 22, Node 26, SQL Server 2025) | Approved | 2026-12-13 |
+| D-020 | Local dev database: SQL Server LocalDB; container only in CI | Approved | 2026-12-13 |
+| D-021 | Modular monolith structure: module projects, DbContext + schema per module, Minimal APIs | Proposed | 2026-12-13 |
+| D-022 | Hosting & runtime: same-origin SPA, in-process jobs, outbox, file storage abstraction, SameSite=Strict, CSP | Approved | 2026-12-13 |
+| D-023 | Deployment target deferred; zero-cost constraint on all infrastructure | Deferred | 2026-12-13 |
 
 ---
 
@@ -169,3 +174,63 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 **Status:** Deferred (2026-12-14)
 
 **Decision:** GDPR-style personal-data erasure and attachment malware scanning are out of MVP. Recorded as known risks; mitigations in `docs/technical/SECURITY.md` §4.
+
+## D-019 — Technology version set
+
+**Status:** Approved (2026-12-13)
+
+**Decision:** .NET 10 LTS / ASP.NET Core 10 / EF Core 10 · Angular 22 + Material/CDK 22 · TypeScript 6.0 · Node 26 LTS (build only) · SQL Server 2025 (LocalDB locally, a Linux container in CI). Pinning and update policy as in `docs/technical/ARCHITECTURE.md` §1.
+
+**Reasoning:** Picks the longest-supported option at each layer (.NET 10 and .NET 11 both reach end of support in 2028-11, so LTS maturity decides; Angular 21 is already in LTS-only support; Node 24 is in maintenance). Full detail in ARCHITECTURE.md §1.2.
+
+**Alternatives:** .NET 11 STS (newer features, same end date, less mature ecosystem); Angular 21 (forces an early upgrade).
+
+## D-020 — Local development database
+
+**Status:** Approved (2026-12-13) — resolves Q-002.
+
+**Decision:** Local development runs on SQL Server 2025 LocalDB. CI runs integration tests against a SQL Server 2025 Linux container (GitHub Actions service container). Docker is not required on the developer machine.
+
+**Reasoning:** LocalDB is already installed and needs no setup. CI still exercises the real engine version on Linux.
+
+**Trade-off:** local integration tests run against LocalDB rather than an isolated container. Tests must create and drop their own databases, and must not depend on LocalDB-only behaviour. Testcontainers can be added later without changing the design.
+
+## D-021 — Modular monolith structure
+
+**Status:** Approved (2026-12-13) — option B chosen.
+
+**Decision:** `docs/technical/ARCHITECTURE.md` §2:
+- five modules (Identity, Directory, Ticketing incl. Incidents, Configuration, Notifications), each its own project with `internal` types and a public `Contracts` namespace
+- one DbContext and SQL schema per module; cross-module references by ID only
+- folder-based layering inside each module
+- Minimal APIs; no mediator or auto-mapper libraries
+- architecture tests enforce the boundaries
+
+**Alternatives:**
+- (A) a single project with module folders and one DbContext — simplest, but its boundaries rely on discipline alone
+- (C) horizontal Clean Architecture projects (Domain/Application/Infrastructure/Api) — familiar, but organized by layer rather than by module
+
+## D-022 — Hosting & runtime
+
+**Status:** Approved (2026-12-13)
+
+**Decision:** `docs/technical/ARCHITECTURE.md` §3:
+- the Angular build is served by the ASP.NET Core host (same origin; dev proxy)
+- in-process `BackgroundService` jobs for auto-close, outbox dispatch and email
+- a transactional outbox per module for integration events
+- `IFileStorage` with a local filesystem implementation
+- built-in structured logging with correlation IDs
+- `SameSite=Strict` cookies and the starting CSP in §3.6 (now recorded in SECURITY.md §1 and §5)
+
+## D-023 — Deployment target & cost constraint
+
+**Status:** Deferred (2026-12-13) — resolves Q-003 as "decide later".
+
+**Decision:** No deployment target yet. **Constraint (Approved):** everything must run at **zero cost** — tooling, CI, hosting, database, email and storage. Only free editions and free tiers.
+
+**Design impact (applies now):**
+- Design only against free engines: SQL Server 2025 LocalDB, Express or Developer, and Azure SQL free offer-compatible features. No Enterprise-only features.
+- Keep the adapters swappable (`IFileStorage`, SMTP email, connection string) so any free host can be chosen later.
+- Background jobs must tolerate an app that sleeps when idle, as free tiers do. Auto-close is a catch-up job ("close everything overdue"), not a precisely timed one. The outbox and email queue are durable, so nothing is lost while the app sleeps.
+- Respect free-tier limits: keep the image and memory footprint small, and send email in batches that stay within daily quotas.
+- CI uses free GitHub Actions minutes. Do not add paid services (monitoring, malware scanning, etc.).

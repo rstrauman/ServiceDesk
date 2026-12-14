@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-14
+**Last updated:** 2026-12-13
 **Phase:** 3 — Technical design (Planning — development NOT authorized)
 **Sprint:** n/a
 
@@ -27,17 +27,17 @@
   - `docs/technical/SECURITY.md` (authentication, accounts, data protection, controls)
 - Repo moved to `C:\dev\ServiceDeskMaster` with desktop shortcut (D-004).
 
-## Next up (step 7 — start in a fresh session)
+## Next up (step 7 — in progress)
 
-1. Verify and recommend version set (.NET LTS, Angular, EF Core, SQL Server edition, Node) — research current support lifecycles.
-2. `docs/technical/ARCHITECTURE.md` — modular monolith module boundaries, layering, repo/solution layout, hosting (same-origin SPA + API), background jobs (auto-close, email), file storage abstraction.
-3. `docs/technical/DATABASE.md` — entities, keys, constraints, indexes, concurrency tokens, audit tables. Includes required ticket fields/validation (deferred from WORKFLOWS §4). Must accommodate Phase 1.1 SLAs.
+1. ~~Verify and recommend version set~~ — ✅ `ARCHITECTURE.md` §1 (D-019, D-020).
+2. ~~Architecture~~ ✅ `ARCHITECTURE.md` §2–§3 (D-021 module projects, D-022 hosting/runtime). Deployment target deferred under a zero-cost constraint (D-023).
+3. **← next:** `docs/technical/DATABASE.md` — entities, keys, constraints, indexes, concurrency tokens, audit tables. Includes required ticket fields/validation (deferred from WORKFLOWS §4). Must accommodate Phase 1.1 SLAs.
 4. `docs/technical/API_CONTRACTS.md` — conventions, error format (RFC 9457), pagination, endpoints.
-5. Open technical items carried forward: cookie `SameSite` mode; CSP policy; deployment target.
+5. ~~Carried items~~ ✅ SameSite=Strict and the starting CSP are now in SECURITY.md. Deployment target deferred (D-023).
 
 ## Open questions
 
-None outstanding.
+- Owner action: upgrade Node 22.19 → 26 LTS before scaffolding (Angular 22 needs ≥ 22.22.3).
 
 ## Housekeeping
 
@@ -45,6 +45,8 @@ None outstanding.
 - Initial planning docs committed (`4870546`).
 
 ## Known risks
+
+- Zero-cost constraint (D-023): free hosting tiers sleep when idle and have CPU, storage and email quotas. The design tolerates this, but a public demo may be slow on first load.
 
 - Internal + external scope multiplies visibility rules and portal edge cases.
 - Incidents add roughly a sprint of work to MVP.

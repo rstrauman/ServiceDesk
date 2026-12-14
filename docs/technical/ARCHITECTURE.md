@@ -1,0 +1,230 @@
+# Architecture
+
+**Status:** Draft — §1 Approved (D-019, D-020); §2 Approved (D-021); §3 Approved (D-022); deployment target Deferred with a zero-cost constraint (D-023).
+**Phase:** 3 — Technical design. Planning only: nothing here authorizes scaffolding or code.
+
+---
+
+## 1. Technology versions (Approved — D-019)
+
+Lifecycle data was checked on 2026-12-13 against vendor sources. Re-check before scaffolding.
+
+### 1.1 Version set
+
+| Component | Recommended | Support window | Notes |
+|---|---|---|---|
+| .NET SDK / runtime | **.NET 10 (LTS)**, SDK 10.0.4xx band, C# 14 | Until 2026-11 → **2028-11-14** | .NET 8 and 9 reached end of support on 2026-11-10. |
+| ASP.NET Core | 10.0 | Same as .NET 10 | Identity, antiforgery, ProblemDetails (RFC 9457), built-in OpenAPI document generation. |
+| EF Core | 10.0 (LTS) | Same as .NET 10 | SQL Server provider. |
+| SQL Server | **2025 (v17)** | Mainstream support for years past MVP | Local: **LocalDB 2025** (already installed). CI: SQL Server 2025 Linux container. Production edition depends on the deployment target (Open, see §1.4). |
+| Angular / Angular Material + CDK | **22.x** | Active to 2027-06, LTS to **2028-06** | v23 expected ~2027-06. Angular now ships one major release a year. |
+| TypeScript | 6.0.x | Pinned by Angular 22 (`>=6.0 <6.1`) | |
+| Node.js (build tooling only) | **26 LTS** | Active LTS since 2026-10, EOL **2029-04** | Angular 22 supports Node `^22.22.3 \| ^24.15 \| ^26`. Not used at runtime. |
+| Test frameworks | xUnit v3 (backend); Angular CLI default runner (frontend) | — | Detailed in `TESTING.md`. Confirm the CLI default runner at scaffolding. |
+
+### 1.2 Reasoning
+
+- **.NET 10 LTS over .NET 11 (STS).** Under the 24-month STS policy, .NET 11 support also ends in November 2028, so it offers no longer runway. .NET 10 has a year of patches behind it and full library and hosting support. LTS is also the conventional choice for a production codebase. The upgrade path is .NET 12 LTS, expected November 2027.
+- **Angular 22 over 21.** Angular 21 has been in LTS (security fixes only) since 2026-06. Starting a new project on it would mean an upgrade within months.
+- **Node 26 over 24.** Node 24 entered maintenance in 2026-10. Node 26 is the current Active LTS with the longest runway, and it is the last release under the old odd/even model.
+- **SQL Server 2025 everywhere.** Dev, CI and production run the same major version. This avoids compatibility-level surprises.
+
+### 1.3 Version pinning & update policy
+
+- `global.json` pins the .NET SDK feature band with `rollForward: latestFeature`.
+- `Directory.Packages.props` provides NuGet central package management, with all versions in one place.
+- `.nvmrc` and `package.json` `engines` pin Node 26. `package-lock.json` is committed.
+- **Patch** updates: taken routinely through Dependabot PRs, after CI passes.
+- **Minor** updates: taken deliberately, one at a time, with a changelog check.
+- **Major** updates: need a decision-log entry.
+
+### 1.4 Local environment gaps (Assumption: checked 2026-12-13)
+
+| Tool | Installed | Needed | Action |
+|---|---|---|---|
+| .NET SDK | 8.0.416, 10.0.400, 11.0.101 | 10.0.4xx | None. `global.json` selects 10.0.4xx. The 8.0 SDK is out of support and can be removed. |
+| Node.js | 22.19.0 | 26 LTS | Upgrade. 22.19 does **not** meet Angular 22's minimum of `^22.22.3`. |
+| SQL Server LocalDB | 2025 (v170) | 2025 | None. |
+| Docker | Not installed | Not required | Per D-020: LocalDB locally, a container only in CI. |
+
+**Open:** the deployment target, and with it the production SQL Server edition (Express 2025 has a 50 GB per-database cap, or Azure SQL). Decided later in §2 Hosting.
+
+### 1.5 Sources
+
+- [.NET support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core)
+- [.NET STS releases supported for 24 months](https://devblogs.microsoft.com/dotnet/dotnet-sts-releases-supported-for-24-months/)
+- [Angular releases](https://angular.dev/reference/releases) · [Angular version compatibility](https://angular.dev/reference/versions)
+- [Node.js: evolving the release schedule](https://nodejs.org/en/blog/announcements/evolving-the-nodejs-release-schedule)
+- [Editions and components of SQL Server 2025](https://learn.microsoft.com/sql/sql-server/editions-and-components-of-sql-server-2025)
+
+---
+
+## 2. Modules & layering (Approved — D-021)
+
+### 2.1 Style
+
+There is one deployable: a single ASP.NET Core host that serves the API and the Angular build. Inside it, the code is split into **modules with enforced boundaries**:
+
+- Each module is its own class library. Types are `internal` by default.
+- Only a module's `Contracts` namespace is public: interfaces, DTOs and integration events.
+- There is one SQL Server database. Each module has its **own DbContext and SQL schema**.
+- Modules refer to each other's data **by ID only**. Foreign keys and navigation properties never cross module boundaries.
+- Cross-module reads go through the owning module's contract. Cross-module side effects go through integration events (§3.3).
+- Architecture tests (e.g. NetArchTest) fail the build if a module references another module's internals.
+
+### 2.2 Modules
+
+| Module | Schema | Owns | Main contracts it exposes |
+|---|---|---|---|
+| **Identity** | `identity` | ASP.NET Core Identity users, roles, sessions, invitations, email verification, auth audit log (SECURITY §3) | Current user, roles, user lookup |
+| **Directory** | `directory` | Organizations (Internal/External), support teams, team membership, team leads, user profile (display name, org) | Batch name lookup; team IDs for a user; org of a user |
+| **Ticketing** | `ticketing` | Tickets, comments/internal notes, system events, attachments metadata, incidents and links, duplicates, auto-close, ticket-centric dashboard queries | Ticket integration events (§3.3) |
+| **Configuration** | `config` | Categories, priorities, provider settings and branding, auto-close period | Category/priority lookups, provider settings |
+| **Notifications** | `notifications` | Outbound email queue, templates, delivery attempts | None. It only consumes events. |
+
+- **Incidents sit inside Ticketing.** Linking, update fan-out and bulk-resolve change ticket state transactionally (I-1 – I-5). Separate modules would need distributed coordination for no benefit.
+- **Dashboards are read queries in the module that owns the data.** Most of it is Ticketing data. Phase 1.1 reporting may add a read-only `Reporting` module that queries through SQL views.
+- **Phase 1.1 SLAs** become a module of their own, or a Ticketing sub-area, that consumes ticket events. `DATABASE.md` will reserve the data hooks it needs.
+
+### 2.3 Layering inside a module
+
+Each module project uses folders, not separate projects:
+
+```
+ServiceDesk.Ticketing/
+  Contracts/        public: interfaces, DTOs, integration events
+  Domain/           entities/aggregates, value objects, invariants (lifecycle rules L-1 – L-10 live here)
+  Application/      use-case handlers, authorization checks, validation, read queries
+  Infrastructure/   DbContext, EF configurations, migrations, outbox, external adapters
+  Endpoints/        Minimal API endpoint group(s) for this module
+  TicketingModule.cs  AddTicketingModule() / MapTicketingEndpoints()
+```
+
+- Dependencies point inward: Endpoints → Application → Domain. Infrastructure implements Application interfaces.
+- **No mediator library and no auto-mapper.** Handlers are plain classes resolved from DI, and mapping is explicit. This keeps the call path readable. MediatR and AutoMapper have also moved to commercial licences.
+- **Authorization:**
+  - Coarse role policies are applied on endpoints.
+  - Resource rules (D-002, D-007 – D-009) are applied in Application handlers.
+  - Ticket visibility is a single reusable query filter (`VisibleTo(user)`). Every list, detail, search and export query uses it, which makes it testable in one place.
+
+### 2.4 API style
+
+- **Minimal APIs** with one endpoint group per module, under `/api`.
+- Built-in OpenAPI document generation, ProblemDetails (RFC 9457) and validation.
+- Conventions belong in `API_CONTRACTS.md`.
+- **Alternative:** MVC controllers. They are more familiar to many .NET developers but add ceremony, and they are no longer where new ASP.NET Core features land first.
+
+### 2.5 Shared code
+
+`ServiceDesk.SharedKernel` holds only stable primitives:
+- strongly-typed IDs base
+- `Result`/error types
+- the integration-event abstraction
+- current-user abstraction
+- `TimeProvider` usage (no `DateTime.UtcNow`, so time can be tested)
+
+**Rule:** no business logic in SharedKernel.
+
+### 2.6 Frontend structure (high level; detail in step 8)
+
+- Angular standalone components and signals. No NgRx in MVP.
+- Three lazy-loaded areas: `portal/` (requester), `workspace/` (agent/team lead), `admin/`. Shared code lives in `core/` (auth, HTTP, error handling) and `shared/` (UI components).
+- API types are **generated from the OpenAPI document** so the frontend cannot drift from the API. A CI check fails if the generated output is stale.
+
+### 2.7 Repository & solution layout
+
+```
+ServiceDeskMaster/
+  ServiceDesk.slnx
+  global.json  Directory.Build.props  Directory.Packages.props
+  src/
+    ServiceDesk.Host/                 composition root, middleware, SPA hosting, health checks
+    ServiceDesk.SharedKernel/
+    Modules/
+      Identity/ServiceDesk.Identity/
+      Directory/ServiceDesk.Directory/
+      Ticketing/ServiceDesk.Ticketing/
+      Configuration/ServiceDesk.Configuration/
+      Notifications/ServiceDesk.Notifications/
+    web/                              Angular workspace
+  tests/
+    ServiceDesk.<Module>.Tests/       unit tests per module
+    ServiceDesk.IntegrationTests/     HTTP-level tests via WebApplicationFactory against SQL Server
+    ServiceDesk.ArchitectureTests/
+  docs/  .github/  .claude/
+```
+
+---
+
+## 3. Hosting & runtime (Approved — D-022)
+
+### 3.1 Same-origin hosting (per D-013)
+
+- **Production:**
+  - The Angular build is copied into the Host's `wwwroot`.
+  - The API is served under `/api/*` and health checks under `/health`.
+  - All other paths fall back to `index.html`.
+  - The result is one origin, one deployable and no CORS.
+- **Development:**
+  - The Angular dev server proxies `/api` to the Host (`proxy.conf.json`), so the browser still sees one origin and cookies and antiforgery behave as in production.
+  - Mail is caught by Mailpit.
+  - The database is LocalDB (D-020).
+
+### 3.2 Background processing
+
+All background work runs in-process as `BackgroundService`s. There is no Hangfire or Quartz in MVP.
+
+| Job | Schedule | Design |
+|---|---|---|
+| **Auto-close** (L-4) | Hourly | Closes tickets in `Resolved` whose resolution is older than the configured period. Works in batches. Writes a system event per ticket and sets `ClosureReason = AutoClosed`. Idempotent, so re-running is harmless. |
+| **Outbox dispatcher** | Polls every few seconds | Delivers integration events (§3.3) to in-process handlers. Retries with backoff. |
+| **Email sender** | Polls the Notifications queue | Sends via SMTP (MailKit) with retry and backoff. Marks a message failed after N attempts and logs the failure. |
+
+**Assumption:** MVP runs as a single instance. If it is ever scaled out, each job takes a SQL Server application lock (`sp_getapplock`) so only one instance runs it.
+
+### 3.3 Integration events & outbox
+
+- A module that raises an event (e.g. `TicketCommentAdded`, `TicketResolved`) writes it to **its own outbox table in the same transaction** as the state change. A notification is therefore never sent for a change that rolled back, and never lost for one that committed.
+- The dispatcher delivers each event at least once. Handlers must be idempotent (dedupe on event ID).
+- **First consumer:** Notifications, which turns events into queued emails. Phase 1.1 SLAs will consume the same events.
+
+### 3.4 File storage
+
+- An `IFileStorage` abstraction with a **local filesystem** implementation for MVP. The root path is configurable and lies outside `wwwroot` and the repository.
+- An Azure Blob (or S3) implementation can be added later without touching Ticketing.
+- Files are stored under a generated key (GUID). The user's file name exists only as metadata and is never used as a path.
+- Uploads are validated by extension allowlist **and** file signature (magic bytes), plus the size limits in N-8.
+- Downloads go only through an authorized endpoint that checks ticket visibility, with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+
+### 3.5 Cross-cutting
+
+- **Logging:** built-in structured logging (JSON console). Correlation ID middleware adds a request ID to every log line and to the `traceId` field of ProblemDetails (N-11). OpenTelemetry export is post-MVP.
+- **Health checks:** `/health/live` (process) and `/health/ready` (database reachable).
+- **Configuration and secrets:** `appsettings.json` with environment overrides. User Secrets locally. Environment variables or a vault in deployment. Nothing secret in the repository (N-12).
+
+### 3.6 Security items carried from step 5 (Approved — now in SECURITY.md)
+
+- **Cookie `SameSite=Strict`:**
+  - Applies to the session and antiforgery cookies.
+  - Email links (verify, reset, invite, "view ticket") open the SPA's static `index.html`, which needs no cookie.
+  - The SPA's own API calls that follow are same-site, so the cookie is sent. Strict therefore breaks no flow, and `Lax` is not needed.
+  - **To validate:** an end-to-end test of each email-link flow.
+- **Starting CSP:**
+
+  ```
+  default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+  img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none';
+  base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  ```
+
+  - `style-src 'unsafe-inline'` is an accepted trade-off. Angular and Material inject component styles, and branding sets a CSS variable.
+  - **Hardening option:** Angular's CSP nonce (`ngCspNonce`), with the Host injecting a per-request nonce into `index.html`.
+  - Fonts are self-hosted. There are no CDNs.
+- Once approved, both items move into `SECURITY.md`.
+
+### 3.7 Deployment target — Deferred (D-023)
+
+The target is chosen later, under a **zero-cost constraint**: every component must run on a free edition or free tier. Until then:
+- Use only features available in free SQL Server editions.
+- Keep storage, email and database adapters swappable.
+- Background jobs must tolerate an app that sleeps when idle: auto-close catches up on missed runs, and the outbox and email queue are durable.

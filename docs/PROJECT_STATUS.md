@@ -41,8 +41,8 @@ None outstanding.
 
 ## Housekeeping
 
-- Old copy at `C:\Users\riley\OneDrive\Desktop\Projects\ServiceDeskMaster` is **stale** — delete after confirming the `C:\dev` copy (close Visual Studio first).
-- No commits yet. Initial commit pending Product Owner go-ahead.
+- Old OneDrive copy deleted; only an empty folder may remain at `C:\Users\riley\OneDrive\Desktop\Projects\ServiceDeskMaster` (was locked by the previous session) — safe to delete.
+- Initial planning docs committed (`4870546`).
 
 ## Known risks
 

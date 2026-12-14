@@ -31,6 +31,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-024 | Database design (DATABASE.md) | Approved | 2026-12-13 |
 | D-025 | Ticket routing: required default team per category | Approved | 2026-12-13 |
 | D-026 | Default priority applied at ticket creation | Approved | 2026-12-13 |
+| D-027 | API contracts (API_CONTRACTS.md), incl. choices C-1 – C-6 | Approved | 2026-12-13 |
 
 ---
 
@@ -272,3 +273,17 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 **Decision:** Every ticket receives the provider's default priority (seeded as "Normal") at creation. Agents change it during triage (D-010), and the requester's urgency is shown alongside it. Priority is never empty.
 
 **Reasoning:** keeps queues sortable and gives Phase 1.1 SLAs a target from the first minute.
+
+## D-027 — API contracts
+
+**Status:** Approved (2026-12-13)
+
+**Decision:** `docs/technical/API_CONTRACTS.md`. Key choices:
+- C-1: a separate requester surface `/api/my`
+- C-2: number-based URLs
+- C-3: a `version` field with 409 on conflict (N-10)
+- C-4: explicit lifecycle action endpoints
+- C-5: unversioned `/api`
+- C-6: offset pagination
+
+It also covers RFC 9457 error codes, enumeration-safe auth endpoints, and assumptions A-4 – A-6.

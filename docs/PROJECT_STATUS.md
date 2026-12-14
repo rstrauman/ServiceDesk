@@ -44,7 +44,7 @@
 
 ## Open questions
 
-- Owner action before scaffolding: add the **Full-Text Search** feature to the existing SQL Server 2025 Express instance `SQLEXPRESS` (installed, v17.0.1000.7, FTS currently missing — D-020 amendment). Node 26.15.0 LTS installed 2026-12-13 ✅.
+- Local environment ready (2026-12-13): Node 26.15.0 LTS; SQL Server 2025 Express `.\SQLEXPRESS` 17.0.1000.7 with Full-Text Search ✅.
 
 ## Housekeeping
 

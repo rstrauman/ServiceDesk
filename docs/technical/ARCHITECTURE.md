@@ -45,7 +45,7 @@ Lifecycle data was checked on 2026-12-13 against vendor sources. Re-check before
 | .NET SDK | 8.0.416, 10.0.400, 11.0.101 | 10.0.4xx | None. `global.json` selects 10.0.4xx. The 8.0 SDK is out of support and can be removed. |
 | Node.js | 26.15.0 (upgraded 2026-12-13) | 26 LTS | None. |
 | SQL Server LocalDB | 2025 (v170) | Not used | LocalDB lacks Full-Text Search (D-020 amendment). |
-| SQL Server 2025 Express | 17.0.1000.7, instance `SQLEXPRESS`, **no FTS** | With **Full-Text Search** feature | **Add the Full-Text feature** before scaffolding. |
+| SQL Server 2025 Express | 17.0.1000.7, instance `.\SQLEXPRESS`, Full-Text Search added 2026-12-13 | With Full-Text Search | None. RTM build: apply the latest cumulative update when convenient. |
 | Docker | Not installed | Not required | Per D-020: Express locally, a container only in CI. |
 
 **Open:** the deployment target, and with it the production SQL Server edition (Express 2025 has a 50 GB per-database cap, or Azure SQL). Decided later in §2 Hosting.

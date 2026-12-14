@@ -35,22 +35,22 @@ Never silently change an approved decision. Proposed changes: reason → impact 
 |---|---|---|
 | `docs/PROJECT_STATUS.md` | Current phase, progress, open questions | Active |
 | `docs/DECISIONS.md` | Decision log (Proposed / Approved / Deferred / Rejected) | Active |
-| `docs/ROADMAP.md` | Phases, milestones, MVP vs. later | Planned |
+| `docs/ROADMAP.md` | Phases, milestones, MVP vs. later | Planned (not yet written) |
 | `docs/product/REQUIREMENTS.md` | Scope, functional & non-functional requirements | Approved |
 | `docs/product/ROLES_PERMISSIONS.md` | Permissions matrix, visibility rules | Approved |
 | `docs/product/WORKFLOWS.md` | Ticket lifecycle, incidents, business rules | Approved |
-| `docs/technical/ARCHITECTURE.md` | Modules, layering, versions, repo layout | Planned |
-| `docs/technical/DATABASE.md` | Entities, relationships, indexes, retention | Planned |
-| `docs/technical/API_CONTRACTS.md` | REST conventions, endpoints, error format | Planned |
+| `docs/technical/ARCHITECTURE.md` | Modules, layering, versions, repo layout | Approved |
+| `docs/technical/DATABASE.md` | Entities, relationships, indexes, retention | Approved |
+| `docs/technical/API_CONTRACTS.md` | REST conventions, endpoints, error format | Approved |
 | `docs/technical/SECURITY.md` | AuthN/AuthZ, data protection, audit | Approved |
 | `docs/technical/TESTING.md` | Test strategy and standards | Planned |
-| `docs/design/DESIGN_SYSTEM.md` | Tokens, components, patterns | Planned |
-| `docs/design/SCREENS.md` | Navigation, screens, states, responsive rules | Planned |
+| `docs/design/DESIGN_SYSTEM.md` | Tokens, components, patterns | Approved |
+| `docs/design/SCREENS.md` | Navigation, screens, states, responsive rules | Approved |
 | `docs/process/AI_WORKFLOW.md` | Delegation, branches, reviews, agent reports | Planned |
 
-## Intended stack (versions confirmed in Phase 3)
+## Stack (confirmed — D-019)
 
-Angular + TypeScript + Angular Material/CDK · ASP.NET Core Web API (C#) · EF Core · SQL Server · REST + OpenAPI · xUnit · Git/GitHub. Modular monolith — no microservices.
+Angular 22 + TypeScript 6.0 + Angular Material/CDK · ASP.NET Core 10 / .NET 10 LTS (C#) · EF Core 10 · SQL Server 2025 (Express locally, with Full-Text Search) · Node 26 LTS (build only) · REST + OpenAPI · xUnit v3 · Git/GitHub. Modular monolith (D-021): no microservices. Everything must stay zero-cost (D-023).
 
 ## Working conventions
 

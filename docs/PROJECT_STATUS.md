@@ -1,7 +1,7 @@
 # Project Status
 
 **Last updated:** 2026-12-13
-**Phase:** 3 — UI/UX design (Planning — development NOT authorized)
+**Phase:** 3 — Planning; steps 1–8 complete, step 9 next (development NOT authorized)
 **Sprint:** n/a
 
 ## Planning roadmap
@@ -13,8 +13,8 @@
 5. ~~Authentication & account model~~ ✅ (D-013 – D-016)
 6. ~~Non-functional requirements~~ ✅ (D-017, D-018)
 7. ~~Technical design: versions → architecture → database → API contracts~~ ✅ (D-019 – D-027)
-8. **UI/UX: navigation, screens, design system** ← next
-9. AI workflow, agent definitions, GitHub templates, backlog
+8. ~~UI/UX: navigation, screens, design system~~ ✅ (D-028 – D-030, mockup approved)
+9. **AI workflow, agent definitions, GitHub templates, backlog** ← next
 10. Readiness audit → request development authorization
 
 ## Completed
@@ -28,13 +28,20 @@
 - Repo moved to `C:\dev\ServiceDeskMaster` with desktop shortcut (D-004).
 - Phase 3 technical design: `ARCHITECTURE.md`, `DATABASE.md`, `API_CONTRACTS.md`, SECURITY updates (D-019 – D-027).
 
-## Step 8 — in progress
+## Step 8 — completed 2026-12-13
 
 1. ✅ `docs/design/SCREENS.md` (D-029) — navigation per area (portal / workspace / admin), screen inventory mapped to API_CONTRACTS endpoints, states (loading, empty, error, conflict 409), responsive rules (N-7).
 2. ✅ `docs/design/DESIGN_SYSTEM.md` (D-030) — tokens (incl. branding primary color), Angular Material theming, components, accessibility patterns (N-6, WCAG 2.2 AA).
 3. Carried in: ticket text is plain text (A-1); immutable comments and description (A-2, A-4).
-4. ✅ Private clickable mockup (D-028): https://claude.ai/artifact/Pih2NNW9vBXJAiyVpDCk3H. Covers the agent workspace split view (light/dark), the portal home and a ticket on a phone, and admin branding with the contrast gate. **Awaiting owner review.**
-5. Next: step 9 (AI workflow, agent definitions, GitHub templates, backlog).
+4. ✅ Private clickable mockup (D-028): https://claude.ai/artifact/Pih2NNW9vBXJAiyVpDCk3H. Covers the agent workspace split view (light/dark), the portal home and a ticket on a phone, and admin branding with the contrast gate. **Approved by owner 2026-12-13.**
+
+## Next up (step 9 — start in a fresh session)
+
+1. `docs/process/AI_WORKFLOW.md`: delegation rules, branch strategy, review gates, agent report format.
+2. `.claude/agents/` specialist agent definitions (planning artifacts only, no implementation).
+3. GitHub: issue/PR templates. Also fix the git upstream: `main` still tracks a missing `origin/main` (left over from the repo move); set up a new GitHub remote or unset it.
+4. Backlog: MVP epics and stories derived from the approved docs.
+5. Decide the balance of owner hands-on learning vs agent-implemented work (see Known risks).
 
 ## Step 7 — completed 2026-12-13
 

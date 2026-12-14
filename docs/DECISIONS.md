@@ -299,7 +299,7 @@ It also covers RFC 9457 error codes, enumeration-safe auth endpoints, and assump
 - **Themes:** light and dark. The default follows the OS, with a manual toggle.
 - **Visual direction:** a calm, dense professional tool with **some boldness for personality**. In practice: an expressive display typeface, confident status colour and a coral accent at deliberate moments.
 - **Agent workspace:** a split view (queue beside the ticket) on wide screens.
-- **Mockup:** a private clickable mockup of key screens is produced after SCREENS.md and DESIGN_SYSTEM.md are approved.
+- **Mockup:** a private clickable mockup of key screens is produced after SCREENS.md and DESIGN_SYSTEM.md are approved. Built and approved by the owner on 2026-12-13: https://claude.ai/artifact/Pih2NNW9vBXJAiyVpDCk3H
 
 ## D-029 — Screens & navigation
 

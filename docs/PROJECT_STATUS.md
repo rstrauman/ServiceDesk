@@ -33,7 +33,8 @@
 1. ✅ `docs/design/SCREENS.md` (D-029) — navigation per area (portal / workspace / admin), screen inventory mapped to API_CONTRACTS endpoints, states (loading, empty, error, conflict 409), responsive rules (N-7).
 2. ✅ `docs/design/DESIGN_SYSTEM.md` (D-030) — tokens (incl. branding primary color), Angular Material theming, components, accessibility patterns (N-6, WCAG 2.2 AA).
 3. Carried in: ticket text is plain text (A-1); immutable comments and description (A-2, A-4).
-4. **In progress:** private clickable mockup of key screens (D-028).
+4. ✅ Private clickable mockup (D-028): https://claude.ai/artifact/Pih2NNW9vBXJAiyVpDCk3H. Covers the agent workspace split view (light/dark), the portal home and a ticket on a phone, and admin branding with the contrast gate. **Awaiting owner review.**
+5. Next: step 9 (AI workflow, agent definitions, GitHub templates, backlog).
 
 ## Step 7 — completed 2026-12-13
 

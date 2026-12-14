@@ -44,7 +44,7 @@
 
 ## Open questions
 
-- Owner actions before scaffolding: upgrade Node 22.19 → 26 LTS (Angular 22 needs ≥ 22.22.3); install SQL Server 2025 Express **with the Full-Text Search feature** (D-020 amendment).
+- Owner action before scaffolding: add the **Full-Text Search** feature to the existing SQL Server 2025 Express instance `SQLEXPRESS` (installed, v17.0.1000.7, FTS currently missing — D-020 amendment). Node 26.15.0 LTS installed 2026-12-13 ✅.
 
 ## Housekeeping
 

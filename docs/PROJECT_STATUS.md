@@ -31,13 +31,13 @@
 
 1. ~~Verify and recommend version set~~ — ✅ `ARCHITECTURE.md` §1 (D-019, D-020).
 2. ~~Architecture~~ ✅ `ARCHITECTURE.md` §2–§3 (D-021 module projects, D-022 hosting/runtime). Deployment target deferred under a zero-cost constraint (D-023).
-3. **← next:** `docs/technical/DATABASE.md` — entities, keys, constraints, indexes, concurrency tokens, audit tables. Includes required ticket fields/validation (deferred from WORKFLOWS §4). Must accommodate Phase 1.1 SLAs.
-4. `docs/technical/API_CONTRACTS.md` — conventions, error format (RFC 9457), pagination, endpoints.
+3. ~~Database~~ ✅ `DATABASE.md` (D-024). D-020 amended (Express), D-021 amended (categories/priorities → Ticketing), D-025 routing, D-026 default priority.
+4. **← next:** `docs/technical/API_CONTRACTS.md` — conventions, error format (RFC 9457), pagination, endpoints.
 5. ~~Carried items~~ ✅ SameSite=Strict and the starting CSP are now in SECURITY.md. Deployment target deferred (D-023).
 
 ## Open questions
 
-- Owner action: upgrade Node 22.19 → 26 LTS before scaffolding (Angular 22 needs ≥ 22.22.3).
+- Owner actions before scaffolding: upgrade Node 22.19 → 26 LTS (Angular 22 needs ≥ 22.22.3); install SQL Server 2025 Express **with the Full-Text Search feature** (D-020 amendment).
 
 ## Housekeeping
 

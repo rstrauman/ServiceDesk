@@ -24,10 +24,13 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-017 | Non-functional requirements N-1 – N-14 | Approved | 2026-12-14 |
 | D-018 | Accepted gaps: GDPR erasure, attachment malware scanning | Deferred | 2026-12-14 |
 | D-019 | Technology version set (.NET 10 LTS, Angular 22, Node 26, SQL Server 2025) | Approved | 2026-12-13 |
-| D-020 | Local dev database: SQL Server LocalDB; container only in CI | Approved | 2026-12-13 |
+| D-020 | Local dev database: SQL Server 2025 Express (amended from LocalDB); FTS-enabled container in CI | Approved (amended) | 2026-12-13 |
 | D-021 | Modular monolith structure: module projects, DbContext + schema per module, Minimal APIs | Proposed | 2026-12-13 |
 | D-022 | Hosting & runtime: same-origin SPA, in-process jobs, outbox, file storage abstraction, SameSite=Strict, CSP | Approved | 2026-12-13 |
 | D-023 | Deployment target deferred; zero-cost constraint on all infrastructure | Deferred | 2026-12-13 |
+| D-024 | Database design (DATABASE.md) | Approved | 2026-12-13 |
+| D-025 | Ticket routing: required default team per category | Approved | 2026-12-13 |
+| D-026 | Default priority applied at ticket creation | Approved | 2026-12-13 |
 
 ---
 
@@ -179,7 +182,7 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 
 **Status:** Approved (2026-12-13)
 
-**Decision:** .NET 10 LTS / ASP.NET Core 10 / EF Core 10 · Angular 22 + Material/CDK 22 · TypeScript 6.0 · Node 26 LTS (build only) · SQL Server 2025 (LocalDB locally, a Linux container in CI). Pinning and update policy as in `docs/technical/ARCHITECTURE.md` §1.
+**Decision:** .NET 10 LTS / ASP.NET Core 10 / EF Core 10 · Angular 22 + Material/CDK 22 · TypeScript 6.0 · Node 26 LTS (build only) · SQL Server 2025 (Express locally per amended D-020, a Linux container in CI). Pinning and update policy as in `docs/technical/ARCHITECTURE.md` §1.
 
 **Reasoning:** Picks the longest-supported option at each layer (.NET 10 and .NET 11 both reach end of support in 2028-11, so LTS maturity decides; Angular 21 is already in LTS-only support; Node 24 is in maintenance). Full detail in ARCHITECTURE.md §1.2.
 
@@ -195,6 +198,12 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 
 **Trade-off:** local integration tests run against LocalDB rather than an isolated container. Tests must create and drop their own databases, and must not depend on LocalDB-only behaviour. Testcontainers can be added later without changing the design.
 
+**Amendment (2026-12-13, resolves Q-004, Approved):**
+- *Reason:* LocalDB 2025 has no Full-Text Search (verified: `IsFullTextInstalled = 0`), and N-5 requires FTS.
+- *Change:* local development uses **SQL Server 2025 Express** instead, which is free and includes FTS. CI uses the official SQL Server 2025 Linux image extended with the `mssql-server-fts` package.
+- *Impact:* a one-time Express install with Full-Text Search on the developer machine. Docker is still not required locally.
+- *Alternatives rejected:* an FTS/`LIKE` switch (dev and prod behave differently); weakening N-5 to title-only `LIKE`.
+
 ## D-021 — Modular monolith structure
 
 **Status:** Approved (2026-12-13) — option B chosen.
@@ -209,6 +218,11 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 **Alternatives:**
 - (A) a single project with module folders and one DbContext — simplest, but its boundaries rely on discipline alone
 - (C) horizontal Clean Architecture projects (Domain/Application/Infrastructure/Api) — familiar, but organized by layer rather than by module
+
+**Amendment (2026-12-13, resolves Q-005, Approved):**
+- *Reason:* ticket queues filter and sort by category and priority on every request. Cross-module calls on the hottest queries would cost performance and simplicity.
+- *Change:* Categories and Priorities move from Configuration into **Ticketing**. Configuration keeps provider settings and branding only.
+- *Impact:* none on other decisions. Admin endpoints for categories and priorities live in the Ticketing module.
 
 ## D-022 — Hosting & runtime
 
@@ -229,8 +243,32 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 **Decision:** No deployment target yet. **Constraint (Approved):** everything must run at **zero cost** — tooling, CI, hosting, database, email and storage. Only free editions and free tiers.
 
 **Design impact (applies now):**
-- Design only against free engines: SQL Server 2025 LocalDB, Express or Developer, and Azure SQL free offer-compatible features. No Enterprise-only features.
+- Design only against free engines: SQL Server 2025 Express or Developer, and Azure SQL free offer-compatible features. No Enterprise-only features.
 - Keep the adapters swappable (`IFileStorage`, SMTP email, connection string) so any free host can be chosen later.
 - Background jobs must tolerate an app that sleeps when idle, as free tiers do. Auto-close is a catch-up job ("close everything overdue"), not a precisely timed one. The outbox and email queue are durable, so nothing is lost while the app sleeps.
 - Respect free-tier limits: keep the image and memory footprint small, and send email in batches that stay within daily quotas.
 - CI uses free GitHub Actions minutes. Do not add paid services (monitoring, malware scanning, etc.).
+
+## D-024 — Database design
+
+**Status:** Approved (2026-12-13)
+
+**Decision:** `docs/technical/DATABASE.md`. Conventions, per-module tables, CHECK constraints mirroring the lifecycle invariants, indexes for N-2, outbox and email queue, required ticket fields (resolves WORKFLOWS §4 item 1), and Phase 1.1 SLA hooks.
+
+**Resolved with it:** Q-004 (D-020 amended), Q-005 (D-021 amended), Q-006 (D-025), Q-007 (D-026). Assumptions A-1 – A-3 (plain-text bodies, immutable comments, no hard deletes) stand unless the owner overrides them.
+
+## D-025 — Ticket routing
+
+**Status:** Approved (2026-12-13) — resolves Q-006.
+
+**Decision:** Every category has a required **default team**. A new ticket is owned by its category's default team. Staff creating a ticket on a requester's behalf may choose a different team.
+
+**Reasoning:** every ticket needs an owning team for visibility (V-2). Category-based routing is the simplest rule a requester never has to think about.
+
+## D-026 — Default priority at creation
+
+**Status:** Approved (2026-12-13) — resolves Q-007.
+
+**Decision:** Every ticket receives the provider's default priority (seeded as "Normal") at creation. Agents change it during triage (D-010), and the requester's urgency is shown alongside it. Priority is never empty.
+
+**Reasoning:** keeps queues sortable and gives Phase 1.1 SLAs a target from the first minute.

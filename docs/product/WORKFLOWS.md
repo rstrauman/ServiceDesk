@@ -55,6 +55,8 @@ Linking/unlinking a ticket and incident status changes are recorded as system ev
 
 ## 4. Open items for later steps
 
-- Required ticket fields and validation → defined with the database design (step 7).
+- ~~Required ticket fields and validation~~ → resolved in `docs/technical/DATABASE.md` §8 (D-024).
+- Routing: a new ticket is owned by its category's default team; staff may override when creating on behalf (D-025).
+- Priority: the default priority is applied at creation; agents adjust it during triage (D-026).
 - Notification triggers per event → step 6 / email design.
 - Attachment limits → step 6 (NFRs).

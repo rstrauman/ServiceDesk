@@ -16,7 +16,7 @@ Lifecycle data was checked on 2026-12-13 against vendor sources. Re-check before
 | .NET SDK / runtime | **.NET 10 (LTS)**, SDK 10.0.4xx band, C# 14 | Until 2026-11 → **2028-11-14** | .NET 8 and 9 reached end of support on 2026-11-10. |
 | ASP.NET Core | 10.0 | Same as .NET 10 | Identity, antiforgery, ProblemDetails (RFC 9457), built-in OpenAPI document generation. |
 | EF Core | 10.0 (LTS) | Same as .NET 10 | SQL Server provider. |
-| SQL Server | **2025 (v17)** | Mainstream support for years past MVP | Local: **LocalDB 2025** (already installed). CI: SQL Server 2025 Linux container. Production edition depends on the deployment target (Open, see §1.4). |
+| SQL Server | **2025 (v17)** | Mainstream support for years past MVP | Local: **SQL Server 2025 Express** with Full-Text Search (D-020 as amended). CI: SQL Server 2025 Linux container plus `mssql-server-fts`. Production edition depends on the deployment target (Open, see §1.4). |
 | Angular / Angular Material + CDK | **22.x** | Active to 2027-06, LTS to **2028-06** | v23 expected ~2027-06. Angular now ships one major release a year. |
 | TypeScript | 6.0.x | Pinned by Angular 22 (`>=6.0 <6.1`) | |
 | Node.js (build tooling only) | **26 LTS** | Active LTS since 2026-10, EOL **2029-04** | Angular 22 supports Node `^22.22.3 \| ^24.15 \| ^26`. Not used at runtime. |
@@ -44,8 +44,9 @@ Lifecycle data was checked on 2026-12-13 against vendor sources. Re-check before
 |---|---|---|---|
 | .NET SDK | 8.0.416, 10.0.400, 11.0.101 | 10.0.4xx | None. `global.json` selects 10.0.4xx. The 8.0 SDK is out of support and can be removed. |
 | Node.js | 22.19.0 | 26 LTS | Upgrade. 22.19 does **not** meet Angular 22's minimum of `^22.22.3`. |
-| SQL Server LocalDB | 2025 (v170) | 2025 | None. |
-| Docker | Not installed | Not required | Per D-020: LocalDB locally, a container only in CI. |
+| SQL Server LocalDB | 2025 (v170) | Not used | LocalDB lacks Full-Text Search (D-020 amendment). |
+| SQL Server 2025 Express | Not installed | With **Full-Text Search** feature | **Install** before scaffolding (free). |
+| Docker | Not installed | Not required | Per D-020: Express locally, a container only in CI. |
 
 **Open:** the deployment target, and with it the production SQL Server edition (Express 2025 has a 50 GB per-database cap, or Azure SQL). Decided later in §2 Hosting.
 
@@ -78,8 +79,8 @@ There is one deployable: a single ASP.NET Core host that serves the API and the 
 |---|---|---|---|
 | **Identity** | `identity` | ASP.NET Core Identity users, roles, sessions, invitations, email verification, auth audit log (SECURITY §3) | Current user, roles, user lookup |
 | **Directory** | `directory` | Organizations (Internal/External), support teams, team membership, team leads, user profile (display name, org) | Batch name lookup; team IDs for a user; org of a user |
-| **Ticketing** | `ticketing` | Tickets, comments/internal notes, system events, attachments metadata, incidents and links, duplicates, auto-close, ticket-centric dashboard queries | Ticket integration events (§3.3) |
-| **Configuration** | `config` | Categories, priorities, provider settings and branding, auto-close period | Category/priority lookups, provider settings |
+| **Ticketing** | `ticketing` | Categories (with default team, D-025), priorities (D-026), tickets, comments/internal notes, system events, attachments metadata, incidents and links, duplicates, auto-close, ticket-centric dashboard queries | Ticket integration events (§3.3) |
+| **Configuration** | `config` | Provider settings and branding, auto-close period (categories and priorities moved to Ticketing, D-021 amendment) | Provider settings |
 | **Notifications** | `notifications` | Outbound email queue, templates, delivery attempts | None. It only consumes events. |
 
 - **Incidents sit inside Ticketing.** Linking, update fan-out and bulk-resolve change ticket state transactionally (I-1 – I-5). Separate modules would need distributed coordination for no benefit.
@@ -168,7 +169,7 @@ ServiceDeskMaster/
 - **Development:**
   - The Angular dev server proxies `/api` to the Host (`proxy.conf.json`), so the browser still sees one origin and cookies and antiforgery behave as in production.
   - Mail is caught by Mailpit.
-  - The database is LocalDB (D-020).
+  - The database is SQL Server 2025 Express (D-020 as amended).
 
 ### 3.2 Background processing
 

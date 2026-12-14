@@ -32,6 +32,9 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-025 | Ticket routing: required default team per category | Approved | 2026-12-13 |
 | D-026 | Default priority applied at ticket creation | Approved | 2026-12-13 |
 | D-027 | API contracts (API_CONTRACTS.md), incl. choices C-1 – C-6 | Approved | 2026-12-13 |
+| D-028 | UI preferences: light + dark, calm pro tool with bold moments, split-view workspace, mockup after specs | Approved | 2026-12-13 |
+| D-029 | Screens & navigation (SCREENS.md) | Approved | 2026-12-13 |
+| D-030 | Design system (DESIGN_SYSTEM.md) | Approved | 2026-12-13 |
 
 ---
 
@@ -287,3 +290,39 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 - C-6: offset pagination
 
 It also covers RFC 9457 error codes, enumeration-safe auth endpoints, and assumptions A-4 – A-6.
+
+## D-028 — UI preferences
+
+**Status:** Approved (2026-12-13), from the owner's answers.
+
+**Decision:**
+- **Themes:** light and dark. The default follows the OS, with a manual toggle.
+- **Visual direction:** a calm, dense professional tool with **some boldness for personality**. In practice: an expressive display typeface, confident status colour and a coral accent at deliberate moments.
+- **Agent workspace:** a split view (queue beside the ticket) on wide screens.
+- **Mockup:** a private clickable mockup of key screens is produced after SCREENS.md and DESIGN_SYSTEM.md are approved.
+
+## D-029 — Screens & navigation
+
+**Status:** Approved (2026-12-13)
+
+**Decision:** `docs/design/SCREENS.md`:
+- three lazy-loaded areas (portal, workspace, admin) plus public pages
+- a screen inventory mapped to API_CONTRACTS
+- the ticket detail layout
+- state patterns, including 409 handling
+- responsive breakpoints
+- keyboard and focus rules
+- assumptions A-7 – A-9
+
+## D-030 — Design system
+
+**Status:** Approved (2026-12-13)
+
+**Decision:** `docs/design/DESIGN_SYSTEM.md`:
+- self-hosted fonts (Space Grotesk display, Inter, JetBrains Mono)
+- a 4 px spacing grid, with compact density in the workspace and comfortable density in the portal
+- a contrast-verified light and dark palette, plus status and priority colours
+- provider branding with a 4.5 : 1 contrast gate and a derived dark variant
+- a component inventory (Angular Material + custom `sd-*`)
+- requester-facing status wording
+- the WCAG 2.2 AA checklist

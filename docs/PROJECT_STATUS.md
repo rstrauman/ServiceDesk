@@ -1,7 +1,7 @@
 # Project Status
 
 **Last updated:** 2026-12-13
-**Phase:** 3 — Technical design complete; next UI/UX (Planning — development NOT authorized)
+**Phase:** 3 — UI/UX design (Planning — development NOT authorized)
 **Sprint:** n/a
 
 ## Planning roadmap
@@ -28,11 +28,12 @@
 - Repo moved to `C:\dev\ServiceDeskMaster` with desktop shortcut (D-004).
 - Phase 3 technical design: `ARCHITECTURE.md`, `DATABASE.md`, `API_CONTRACTS.md`, SECURITY updates (D-019 – D-027).
 
-## Next up (step 8 — start in a fresh session)
+## Step 8 — in progress
 
-1. `docs/design/SCREENS.md` — navigation per area (portal / workspace / admin), screen inventory mapped to API_CONTRACTS endpoints, states (loading, empty, error, conflict 409), responsive rules (N-7).
-2. `docs/design/DESIGN_SYSTEM.md` — tokens (incl. branding primary color), Angular Material theming, components, accessibility patterns (N-6, WCAG 2.2 AA).
+1. ✅ `docs/design/SCREENS.md` (D-029) — navigation per area (portal / workspace / admin), screen inventory mapped to API_CONTRACTS endpoints, states (loading, empty, error, conflict 409), responsive rules (N-7).
+2. ✅ `docs/design/DESIGN_SYSTEM.md` (D-030) — tokens (incl. branding primary color), Angular Material theming, components, accessibility patterns (N-6, WCAG 2.2 AA).
 3. Carried in: ticket text is plain text (A-1); immutable comments and description (A-2, A-4).
+4. **In progress:** private clickable mockup of key screens (D-028).
 
 ## Step 7 — completed 2026-12-13
 

@@ -1,11 +1,13 @@
 using ServiceDesk.Configuration;
 using ServiceDesk.Directory;
+using ServiceDesk.Host.Http;
 using ServiceDesk.Identity;
 using ServiceDesk.Notifications;
 using ServiceDesk.Ticketing;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddServiceDeskHttp();
 builder.Services.AddOpenApi();
 builder.Services
     .AddIdentityModule(builder.Configuration)
@@ -16,7 +18,10 @@ builder.Services
 
 var app = builder.Build();
 
-// Serves the built Angular app from wwwroot (ARCHITECTURE §3.1).
+app.UseServiceDeskHttp();
+
+// Serves the built Angular app from wwwroot (ARCHITECTURE §3.1). After routing is fine: the
+// SPA fallback below uses a non-file pattern, so requests for files reach this middleware.
 app.UseStaticFiles();
 
 if (app.Environment.IsDevelopment())

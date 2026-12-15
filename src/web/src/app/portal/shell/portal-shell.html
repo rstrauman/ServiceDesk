@@ -1,0 +1,43 @@
+<app-skip-link />
+
+<header class="topbar">
+  <a class="brand" routerLink="/portal">
+    <!-- Logo placeholder until provider branding arrives (B-025). -->
+    <mat-icon class="logo" svgIcon="support_agent" aria-hidden="true" />
+    <span class="provider">ServiceDesk</span>
+  </a>
+
+  <nav class="nav" aria-label="Portal">
+    <a
+      class="nav-link wide-only"
+      routerLink="/portal/tickets"
+      routerLinkActive="active"
+      ariaCurrentWhenActive="page"
+      [routerLinkActiveOptions]="{ exact: true }"
+    >
+      My tickets
+    </a>
+    <a
+      mat-flat-button
+      routerLink="/portal/tickets/new"
+      ariaCurrentWhenActive="page"
+      routerLinkActive
+    >
+      <mat-icon svgIcon="add" aria-hidden="true" />
+      New ticket
+    </a>
+  </nav>
+
+  <app-theme-toggle class="wide-only" />
+  <app-user-menu
+    accountLink="/portal/account"
+    [compactLinks]="compactLinks"
+    [compactThemeItem]="true"
+  />
+</header>
+
+<main id="main-content" class="main" tabindex="-1">
+  <div class="content" [class.form]="contentWidth() === 'form'">
+    <router-outlet (activate)="onActivate()" />
+  </div>
+</main>

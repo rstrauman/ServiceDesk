@@ -1,0 +1,99 @@
+<app-skip-link />
+
+<mat-sidenav-container class="container" autosize>
+  <mat-sidenav
+    class="sidebar"
+    [class.rail]="isRail()"
+    [mode]="isDrawer() ? 'over' : 'side'"
+    [opened]="!isDrawer()"
+    [disableClose]="!isDrawer()"
+  >
+    <nav [attr.aria-label]="area()">
+      <a class="brand" [routerLink]="homeLink()" (click)="onNavigate()">
+        <mat-icon svgIcon="support_agent" aria-hidden="true" />
+        <span class="brand-text" [class.sd-visually-hidden]="isRail()"
+          >ServiceDesk {{ area() }}</span
+        >
+      </a>
+      <ul class="nav-list">
+        @for (entry of nav(); track $index) {
+          @if (isGroup(entry)) {
+            <li class="nav-group">
+              <span
+                class="group-label"
+                [class.sd-visually-hidden]="isRail()"
+                [id]="'nav-group-' + $index"
+              >
+                {{ entry.group }}
+              </span>
+              <ul class="nav-list" [attr.aria-labelledby]="'nav-group-' + $index">
+                @for (item of entry.items; track item.link) {
+                  <li>
+                    <ng-container *ngTemplateOutlet="link; context: { $implicit: item }" />
+                  </li>
+                }
+              </ul>
+            </li>
+          } @else {
+            <li>
+              <ng-container *ngTemplateOutlet="link; context: { $implicit: entry }" />
+            </li>
+          }
+        }
+      </ul>
+    </nav>
+  </mat-sidenav>
+
+  <mat-sidenav-content class="content">
+    <header class="topbar">
+      @if (isDrawer()) {
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Open navigation"
+          matTooltip="Open navigation"
+          (click)="openDrawer()"
+        >
+          <mat-icon svgIcon="menu" aria-hidden="true" />
+        </button>
+      }
+
+      <form class="search" role="search" (submit)="$event.preventDefault()">
+        <label class="sd-visually-hidden" for="global-search"
+          >Search tickets or jump to a number</label
+        >
+        <mat-icon class="search-icon" svgIcon="search" aria-hidden="true" />
+        <input
+          id="global-search"
+          type="search"
+          placeholder="Search or #number"
+          autocomplete="off"
+        />
+      </form>
+
+      <app-theme-toggle />
+      <app-user-menu [accountLink]="accountLink()" />
+    </header>
+
+    <main id="main-content" class="main" tabindex="-1">
+      <router-outlet />
+    </main>
+  </mat-sidenav-content>
+</mat-sidenav-container>
+
+<ng-template #link let-item>
+  <a
+    class="nav-link"
+    [routerLink]="item.link"
+    routerLinkActive="active"
+    ariaCurrentWhenActive="page"
+    [routerLinkActiveOptions]="{ exact: !!item.exact }"
+    [matTooltip]="item.label"
+    matTooltipPosition="right"
+    [matTooltipDisabled]="!isRail()"
+    (click)="onNavigate()"
+  >
+    <mat-icon [svgIcon]="item.icon" aria-hidden="true" />
+    <span [class.sd-visually-hidden]="isRail()">{{ item.label }}</span>
+  </a>
+</ng-template>

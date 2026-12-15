@@ -1,0 +1,110 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--sd-sys-canvas);
+}
+
+.topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--sd-sys-space-2);
+  min-height: var(--sd-sys-topbar-height);
+  padding-inline: var(--sd-sys-space-4) var(--sd-sys-space-2);
+  border-block-end: var(--sd-sys-border-width) solid var(--sd-sys-border);
+  background: var(--sd-sys-surface);
+}
+
+.brand {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--sd-sys-space-2);
+  min-width: 0;
+  min-height: var(--sd-sys-target-touch);
+  margin-inline-end: auto;
+  color: var(--sd-sys-on-surface);
+  font: var(--sd-sys-type-title-md);
+  font-family: var(--sd-sys-font-display);
+  text-decoration: none;
+}
+
+.logo {
+  flex: none;
+  color: var(--sd-sys-brand);
+}
+
+.provider {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--sd-sys-space-2);
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sd-sys-target-touch);
+  padding-inline: var(--sd-sys-space-3);
+  border-radius: var(--sd-sys-radius-sm);
+  color: var(--sd-sys-on-surface);
+  font: var(--sd-sys-type-body-lg);
+  text-decoration: none;
+
+  &:hover {
+    background: var(--sd-sys-hover-overlay);
+  }
+
+  &.active {
+    box-shadow: inset 0 calc(-1 * var(--sd-sys-indicator-width)) 0 var(--sd-sys-accent-fill);
+    font-weight: 600;
+  }
+}
+
+// Below 600 px the secondary nav collapses into the user menu (SCREENS §2).
+.wide-only {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .wide-only {
+    display: inline-flex;
+  }
+
+  .topbar {
+    padding-inline: var(--sd-sys-space-5) var(--sd-sys-space-4);
+  }
+}
+
+.main {
+  flex: 1 1 auto;
+  padding: var(--sd-sys-space-5) var(--sd-sys-space-4);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+@media (min-width: 600px) {
+  .main {
+    padding: var(--sd-sys-space-6) var(--sd-sys-space-5);
+  }
+}
+
+// Centered content: 960 px for lists, 720 px for forms and detail.
+.content {
+  max-width: var(--sd-sys-content-list-max);
+  margin-inline: auto;
+
+  &.form {
+    max-width: var(--sd-sys-content-form-max);
+  }
+}

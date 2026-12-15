@@ -43,7 +43,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-036 | MVP backlog draft (BACKLOG.md, 64 items in 5 milestones) | Approved | 2026-12-14 |
 | D-037 | Testing strategy (TESTING.md) | Approved | 2026-12-14 |
 | D-038 | Email notification matrix incl. staff `RequesterReplied` email | Approved | 2026-12-14 |
-| D-039 | Pre-approved dependency short-list | Approved | 2026-12-14 |
+| D-039 | Pre-approved dependency short-list (amended: + @angular-eslint) | Approved | 2026-12-14 |
 | D-040 | Background jobs are quiet when idle (signal-driven, slow fallback sweep) | Approved | 2026-12-14 |
 | D-041 | Development authorized; Sprint 1 (M1 Foundation) starts | Approved | 2026-12-14 |
 
@@ -429,6 +429,8 @@ It also covers RFC 9457 error codes, enumeration-safe auth endpoints, and assump
 - @material-symbols/svg-400
 
 All other packages follow AI_WORKFLOW §11.
+
+**Amendment (2026-12-14):** `@angular-eslint` (MIT) added to the list, for the frontend lint step in CI (AI_WORKFLOW §8, B-002).
 
 ## D-040 — Background jobs quiet when idle
 

@@ -32,7 +32,7 @@
 | **UI / body** | **Inter** (variable) | Everything else |
 | **Mono** | **JetBrains Mono** | Trace IDs, file sizes, log snippets in comments |
 
-Fonts are self-hosted, subset to Latin, as WOFF2 with `font-display: swap`. Only Inter is preloaded, which counts toward the 500 KB budget (N-3).
+Fonts are self-hosted, subset to Latin, as WOFF2 with `font-display: swap`. Only Inter is preloaded. The enforced 500 KB budget (N-3, D-043) covers **JS + CSS** only. That is what the Angular budget measures and CI checks. Font sizes are reported separately in each PR (D-045).
 
 **Type scale** (rem, with a 16 px root):
 

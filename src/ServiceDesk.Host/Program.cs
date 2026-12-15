@@ -1,6 +1,7 @@
 using ServiceDesk.Configuration;
 using ServiceDesk.Directory;
 using ServiceDesk.Host.Http;
+using ServiceDesk.Host.Outbox;
 using ServiceDesk.Identity;
 using ServiceDesk.Notifications;
 using ServiceDesk.Ticketing;
@@ -9,6 +10,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddServiceDeskHttp();
 builder.Services.AddOpenApi();
+builder.Services.AddOutboxDispatcher(builder.Configuration);
 builder.Services
     .AddIdentityModule(builder.Configuration)
     .AddDirectoryModule(builder.Configuration)

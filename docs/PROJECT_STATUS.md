@@ -1,7 +1,7 @@
 # Project Status
 
 **Last updated:** 2026-12-13
-**Phase:** 3 — Planning; step 9 approved, GitHub setup in progress (development NOT authorized)
+**Phase:** 3 — Planning; steps 1–9 complete, step 10 (readiness audit) next (development NOT authorized)
 **Sprint:** n/a
 
 ## Planning roadmap
@@ -14,8 +14,8 @@
 6. ~~Non-functional requirements~~ ✅ (D-017, D-018)
 7. ~~Technical design: versions → architecture → database → API contracts~~ ✅ (D-019 – D-027)
 8. ~~UI/UX: navigation, screens, design system~~ ✅ (D-028 – D-030, mockup approved)
-9. **AI workflow, agent definitions, GitHub templates, backlog** ← next
-10. Readiness audit → request development authorization
+9. ~~AI workflow, agent definitions, GitHub templates, backlog~~ ✅ (D-031 – D-036; GitHub repo, issues and board set up)
+10. **Readiness audit → request development authorization** ← next
 
 ## Completed
 
@@ -35,14 +35,14 @@
 3. Carried in: ticket text is plain text (A-1); immutable comments and description (A-2, A-4).
 4. ✅ Private clickable mockup (D-028): https://claude.ai/artifact/Pih2NNW9vBXJAiyVpDCk3H. Covers the agent workspace split view (light/dark), the portal home and a ticket on a phone, and admin branding with the contrast gate. **Approved by owner 2026-12-13.**
 
-## Step 9 — in progress (2026-12-14)
+## Step 9 — completed 2026-12-14
 
 1. ✅ `docs/process/AI_WORKFLOW.md` (D-035). Decisions taken: D-031 agents build / owner reviews, D-032 repo `rstrauman/ServiceDesk` with the `rstrauman` account, D-033 backlog in Issues + Projects, D-034 branch + PR per story.
 2. ✅ `.claude/agents/`: backend-dev, frontend-dev, test-engineer, security-reviewer, a11y-ux-reviewer (D-035).
 3. ✅ `.github/` issue forms and PR template (D-035). GitHub CLI signed in as `rstrauman` (admin), git uses it via `gh auth setup-git`.
 4. ✅ `docs/BACKLOG.md` (D-036): 64 items, 5 milestones, imported as GitHub Issues #1–#64 (B-number = issue number) with labels and milestones.
 5. ✅ GitHub: `main` pushed to `rstrauman/ServiceDesk`; squash-only merges; branch protection applied (AI_WORKFLOW §10).
-6. **Pending owner:** run `gh auth refresh -s project`, then Claude creates the Project board (Backlog → Ready → In progress → In review → Done) and adds the 64 issues.
+6. ✅ Project board **ServiceDesk MVP** (https://github.com/users/rstrauman/projects/1, private, linked to the repo): columns Backlog → Ready → In progress → In review → Done; all 64 issues in Backlog.
 7. Then: step 10, the readiness audit. At authorization, switch on "enforce for admins" and add required status checks (B-003).
 - ~~Hands-on vs agent balance~~ ✅ D-031.
 

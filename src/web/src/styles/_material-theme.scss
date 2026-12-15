@@ -1,0 +1,82 @@
+// Angular Material M3 theme mapped onto the ServiceDesk system tokens (DESIGN_SYSTEM §3.1, §8).
+//
+// `mat.theme` emits every `--mat-sys-*` token; the overrides below point the colour roles at
+// `--sd-sys-*`, so Material components follow the light/dark theme (and, later, provider
+// branding) automatically. No raw colour values live here.
+
+@use '@angular/material' as mat;
+
+$color-overrides: (
+  primary: var(--sd-sys-brand),
+  on-primary: var(--sd-sys-on-brand),
+  primary-container: var(--sd-sys-brand-container),
+  on-primary-container: var(--sd-sys-on-surface),
+  inverse-primary: var(--sd-sys-brand-inverse),
+  surface-tint: var(--sd-sys-brand),
+
+  secondary: var(--sd-sys-brand),
+  on-secondary: var(--sd-sys-on-brand),
+  secondary-container: var(--sd-sys-brand-container),
+  on-secondary-container: var(--sd-sys-on-surface),
+
+  tertiary: var(--sd-sys-accent-text),
+  on-tertiary: var(--sd-sys-surface),
+
+  error: var(--sd-sys-danger),
+  on-error: var(--sd-sys-on-danger),
+  error-container: var(--sd-sys-danger-container),
+  on-error-container: var(--sd-sys-on-surface),
+
+  background: var(--sd-sys-canvas),
+  on-background: var(--sd-sys-on-surface),
+  surface: var(--sd-sys-surface),
+  on-surface: var(--sd-sys-on-surface),
+  surface-variant: var(--sd-sys-surface-sunken),
+  on-surface-variant: var(--sd-sys-on-surface-muted),
+  surface-dim: var(--sd-sys-canvas),
+  surface-bright: var(--sd-sys-surface),
+  surface-container-lowest: var(--sd-sys-surface),
+  surface-container-low: var(--sd-sys-surface),
+  surface-container: var(--sd-sys-surface),
+  surface-container-high: var(--sd-sys-surface),
+  surface-container-highest: var(--sd-sys-surface-sunken),
+  inverse-surface: var(--sd-sys-on-surface),
+  inverse-on-surface: var(--sd-sys-surface),
+
+  outline: var(--sd-sys-input-border),
+  outline-variant: var(--sd-sys-border),
+  scrim: var(--sd-sys-scrim),
+  shadow: var(--sd-sys-shadow),
+
+  corner-extra-small: var(--sd-sys-radius-sm),
+  corner-small: var(--sd-sys-radius-sm),
+  corner-medium: var(--sd-sys-radius-md),
+  corner-large: var(--sd-sys-radius-lg),
+);
+
+html {
+  @include mat.theme(
+    (
+      // The palette only seeds tokens that have no override above (e.g. the `*-fixed` roles).
+      color: (
+        primary: mat.$blue-palette,
+        theme-type: color-scheme,
+      ),
+      typography: (
+        plain-family: var(--sd-sys-font-body),
+        brand-family: var(--sd-sys-font-display),
+      ),
+      density: 0,
+    ),
+    $color-overrides
+  );
+}
+
+// Density (DS §2.2): comfortable (0) in the portal, compact (-2) in workspace and admin.
+.sd-density-compact {
+  @include mat.theme(
+    (
+      density: -2,
+    )
+  );
+}

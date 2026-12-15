@@ -186,6 +186,13 @@ The `e2e-a11y` job and N-1 performance runs may be scheduled nightly if they are
   - No force pushes or deletions.
 - **No required approval count.** PRs are opened from the owner's own account, and GitHub does not let an author approve their own PR. The owner's merge **is** the approval, and `main` can only change through a PR.
 - Claude has no permission to merge or bypass. Admin bypass is reserved for the owner.
+- **Applied 2026-12-14** (on `main`):
+  - Pull request required, with 0 approvals.
+  - Linear history; repository allows squash merge only, and branches are deleted on merge.
+  - No force pushes or deletions. Conversations must be resolved.
+- **Not yet on:**
+  - **Required status checks**: added by B-003 once the CI jobs exist, since requiring checks that never run would block every PR.
+  - **"Enforce for admins"**: off during planning, so planning-doc commits can go straight to `main`. **Switch it on when development is authorized (step 10).** From then on, every change, docs included, goes through a PR.
 
 ## 11. Dependencies & cost
 

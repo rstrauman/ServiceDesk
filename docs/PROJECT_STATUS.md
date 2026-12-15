@@ -40,8 +40,11 @@
 1. ✅ `docs/process/AI_WORKFLOW.md` (D-035). Decisions taken: D-031 agents build / owner reviews, D-032 repo `rstrauman/ServiceDesk` with the `rstrauman` account, D-033 backlog in Issues + Projects, D-034 branch + PR per story.
 2. ✅ `.claude/agents/`: backend-dev, frontend-dev, test-engineer, security-reviewer, a11y-ux-reviewer (D-035).
 3. ✅ `.github/` issue forms and PR template (D-035). GitHub CLI signed in as `rstrauman` (admin), git uses it via `gh auth setup-git`.
-4. ✅ `docs/BACKLOG.md` (D-036): 64 items, 5 milestones. Import to GitHub Issues in progress.
-5. ~~Hands-on vs agent balance~~ ✅ D-031.
+4. ✅ `docs/BACKLOG.md` (D-036): 64 items, 5 milestones, imported as GitHub Issues #1–#64 (B-number = issue number) with labels and milestones.
+5. ✅ GitHub: `main` pushed to `rstrauman/ServiceDesk`; squash-only merges; branch protection applied (AI_WORKFLOW §10).
+6. **Pending owner:** run `gh auth refresh -s project`, then Claude creates the Project board (Backlog → Ready → In progress → In review → Done) and adds the 64 issues.
+7. Then: step 10, the readiness audit. At authorization, switch on "enforce for admins" and add required status checks (B-003).
+- ~~Hands-on vs agent balance~~ ✅ D-031.
 
 ## Step 7 — completed 2026-12-13
 

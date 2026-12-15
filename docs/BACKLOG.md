@@ -1,6 +1,6 @@
 # MVP Backlog (draft)
 
-**Status:** Approved (D-036), 2026-12-14. Being imported to GitHub Issues.
+**Status:** Approved (D-036), 2026-12-14. **Imported to GitHub Issues #1–#64 on 2026-12-14** (issue number = B-number, e.g. B-027 = #27), with labels and milestones M1–M5. GitHub Issues is now the source of truth; this file is a frozen snapshot.
 
 **After approval:** these items are created as GitHub Issues on a GitHub Project board (D-033). GitHub then becomes the source of truth, and this file is archived.
 

@@ -192,7 +192,7 @@ The `e2e-a11y` job and N-1 performance runs may be scheduled nightly if they are
   - No force pushes or deletions. Conversations must be resolved.
 - **Not yet on:**
   - **Required status checks**: added by B-003 once the CI jobs exist, since requiring checks that never run would block every PR.
-  - **"Enforce for admins"**: off during planning, so planning-doc commits can go straight to `main`. **Switch it on when development is authorized (step 10).** From then on, every change, docs included, goes through a PR.
+  - ~~**"Enforce for admins"**: off during planning.~~ **Switched on 2026-12-14** at development authorization (D-041). Every change, docs included, goes through a PR.
 
 ## 11. Dependencies & cost
 

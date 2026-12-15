@@ -45,6 +45,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-038 | Email notification matrix incl. staff `RequesterReplied` email | Approved | 2026-12-14 |
 | D-039 | Pre-approved dependency short-list | Approved | 2026-12-14 |
 | D-040 | Background jobs are quiet when idle (signal-driven, slow fallback sweep) | Approved | 2026-12-14 |
+| D-041 | Development authorized; Sprint 1 (M1 Foundation) starts | Approved | 2026-12-14 |
 
 ---
 
@@ -443,4 +444,16 @@ All other packages follow AI_WORKFLOW §11.
 **Alternative rejected:** fixed short-interval polling.
 
 **Impact:** scope of B-006 (outbox dispatcher), B-013 (email sender) and B-044 (auto-close).
+
+## D-041 — Development authorized
+
+**Status:** Approved (2026-12-14) by the Product Owner, after the readiness audit (`docs/process/READINESS_AUDIT.md`, verdict Ready).
+
+**Decision:** Application development is authorized and Sprint 1 (M1 Foundation, B-001 – B-010) starts with B-001.
+
+**Effects:**
+- CLAUDE.md phase set to Development.
+- "Enforce for admins" switched on for `main`; from now on every change goes through a PR.
+- B-001 – B-003 refined to Ready.
+- Work follows AI_WORKFLOW (D-031, D-034, D-035).
 

@@ -2,16 +2,16 @@
 
 ServiceDesk is a ticketing / service management platform for **internal IT support and external customer support**, built as a professional full-stack portfolio project.
 
-## Current phase: PLANNING — application development is NOT authorized
+## Current phase: DEVELOPMENT — authorized 2026-12-14 (D-041)
 
-- Allowed: documentation, design specs (schema, API, UI) in markdown, `.claude/` config, GitHub templates, planning tooling.
-- Not allowed: application code (Angular, ASP.NET, EF migrations, project scaffolding), or delegating implementation to agents.
-- Only an explicit instruction from the Product Owner, after the readiness audit, changes this. Approval of an individual document does not.
+- Development follows `docs/process/AI_WORKFLOW.md`: one story per branch and PR, builder agents work from a brief in an isolated worktree, Claude reviews, the owner squash-merges.
+- Every change, docs included, goes through a pull request ("Enforce for admins" is on). Claude never merges.
+- Approved specs stay the source of truth. A spec change still needs owner approval and a decision-log entry.
 
 ## Roles
 
 - **Product Owner (human):** final decision-maker on scope, product, architecture, security.
-- **Claude (main session):** Project Manager / Tech Lead — runs discovery, maintains docs, coordinates specialist agents (once authorized), reviews their output.
+- **Claude (main session):** Project Manager / Tech Lead — maintains docs, refines stories, briefs and coordinates the builder and reviewer agents, reviews their output, opens PRs.
 
 ## Start of every session
 

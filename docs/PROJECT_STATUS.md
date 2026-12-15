@@ -1,7 +1,7 @@
 # Project Status
 
-**Last updated:** 2026-12-13
-**Phase:** 3 — Planning complete; readiness audit passed; **awaiting owner authorization** (development NOT authorized)
+**Last updated:** 2026-12-14
+**Phase:** 4 — Development (authorized 2026-12-14, D-041). Sprint 1 = M1 Foundation.
 **Sprint:** n/a
 
 ## Planning roadmap
@@ -15,7 +15,7 @@
 7. ~~Technical design: versions → architecture → database → API contracts~~ ✅ (D-019 – D-027)
 8. ~~UI/UX: navigation, screens, design system~~ ✅ (D-028 – D-030, mockup approved)
 9. ~~AI workflow, agent definitions, GitHub templates, backlog~~ ✅ (D-031 – D-036; GitHub repo, issues and board set up)
-10. ~~Readiness audit~~ ✅ `docs/process/READINESS_AUDIT.md` (2026-12-14) → **awaiting explicit development authorization** ← next
+10. ~~Readiness audit~~ ✅ `docs/process/READINESS_AUDIT.md` (2026-12-14) → development authorized (D-041) ✅
 
 ## Completed
 
@@ -34,6 +34,13 @@
 2. ✅ `docs/design/DESIGN_SYSTEM.md` (D-030) — tokens (incl. branding primary color), Angular Material theming, components, accessibility patterns (N-6, WCAG 2.2 AA).
 3. Carried in: ticket text is plain text (AS-1); immutable comments and description (AS-2, AS-4).
 4. ✅ Private clickable mockup (D-028): https://claude.ai/artifact/Pih2NNW9vBXJAiyVpDCk3H. Covers the agent workspace split view (light/dark), the portal home and a ticket on a phone, and admin branding with the contrast gate. **Approved by owner 2026-12-13.**
+
+## Sprint 1 — M1 Foundation (started 2026-12-14)
+
+- B-001 – B-003 refined to Ready (acceptance criteria on the GitHub issues).
+- In progress: **B-001** backend scaffold (`backend-dev`, branch `chore/1-backend-scaffold`).
+- Next: B-002 (Angular workspace) after B-001 merges, then B-003 (CI). B-004, B-006, B-007, B-010 can follow B-001 in parallel (max 2 builds at once).
+- Board: https://github.com/users/rstrauman/projects/1
 
 ## Hosting thoughts (2026-12-14) — still deferred to M5 (D-023)
 

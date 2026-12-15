@@ -181,7 +181,7 @@ internal sealed partial class OutboxDispatcher : BackgroundService
         {
             var retryAt = _time.GetUtcNow() + Backoff(_options.RetryBaseDelay, attempts);
             _retryAt[id] = retryAt;
-            LogRetrying(id, type, attempts, retryAt, failure);
+            LogRetrying(id, type, attempts, retryAt, failure.GetType().FullName ?? failure.GetType().Name);
         }
     }
 
@@ -209,8 +209,9 @@ internal sealed partial class OutboxDispatcher : BackgroundService
         }
     }
 
-    [LoggerMessage(1, LogLevel.Warning, "Outbox event {EventId} ({EventType}) failed attempt {Attempts}; retrying at {RetryAt}.")]
-    private partial void LogRetrying(Guid eventId, string eventType, int attempts, DateTimeOffset retryAt, Exception exception);
+    // Type name only: a handler's exception message could contain personal data (e.g. an email address).
+    [LoggerMessage(1, LogLevel.Warning, "Outbox event {EventId} ({EventType}) failed attempt {Attempts} with {ErrorType}; retrying at {RetryAt}.")]
+    private partial void LogRetrying(Guid eventId, string eventType, int attempts, DateTimeOffset retryAt, string errorType);
 
     [LoggerMessage(2, LogLevel.Error, "Outbox event {EventId} ({EventType}) failed {Attempts} attempts and will not be retried. Last error: {LastError}")]
     private partial void LogGaveUp(Guid eventId, string eventType, int attempts, string lastError);

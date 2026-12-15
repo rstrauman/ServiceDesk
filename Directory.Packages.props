@@ -4,6 +4,8 @@
   </PropertyGroup>
   <ItemGroup Label="Runtime">
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <!-- 6.1.8 matches what EF Core 10.0.16 (SqlServer provider) depends on. -->
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="6.1.8" />
   </ItemGroup>
   <ItemGroup Label="Build tools">
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="10.0.16" />

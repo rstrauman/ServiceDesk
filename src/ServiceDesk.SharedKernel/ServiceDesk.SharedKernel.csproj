@@ -1,2 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- For the shared Problem Details result factory (ApiProblem). Modules already reference this framework. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
 </Project>

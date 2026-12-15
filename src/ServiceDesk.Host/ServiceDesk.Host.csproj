@@ -14,6 +14,10 @@
     <PackageReference Include="Microsoft.Data.SqlClient" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Outbox dispatcher tests observe its idle state (B-006). -->
+    <InternalsVisibleTo Include="ServiceDesk.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="../ServiceDesk.SharedKernel/ServiceDesk.SharedKernel.csproj" />
     <ProjectReference Include="../Modules/Identity/ServiceDesk.Identity/ServiceDesk.Identity.csproj" />
     <ProjectReference Include="../Modules/Directory/ServiceDesk.Directory/ServiceDesk.Directory.csproj" />

@@ -3,4 +3,12 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
+  <!--
+    Outbox building block (B-006): the reusable OutboxMessages mapping and writer need EF Core Relational;
+    the idempotent handler base recognises SQL Server unique-key violations (SqlException 2601/2627).
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.Data.SqlClient" />
+  </ItemGroup>
 </Project>

@@ -221,5 +221,5 @@ Incident statuses reuse the same pattern:
 ## 8. Implementation notes (for later phases — no code now)
 
 - **Theme files:** in `src/web/src/styles/`: `_tokens.scss` (reference + system, light and dark), `_material-theme.scss` (Material M3 `mat.theme` mapped to the tokens), `_typography.scss`.
-- **Custom properties:** components read `--sd-sys-*` only. A lint rule forbids hex colours outside the token files.
+- **Custom properties:** components read `--sd-sys-*` only. A check forbids hex colours outside the token files: a small custom `npm run check:colors` script, run as part of `npm run lint`, with no extra package (D-045).
 - **Branding:** applied at bootstrap from `GET /api/branding`. It sets the `--sd-sys-brand*` properties on `<html>`. This is allowed under the CSP, since `style-src` includes `'unsafe-inline'` (D-022).

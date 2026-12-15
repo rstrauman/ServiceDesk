@@ -49,6 +49,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-042 | B-004 spec amendments: SharedKernel HTTP mapping; `method-not-allowed`, `bad-request`, 32-hex `traceId` | Approved | 2026-12-14 |
 | D-043 | N-3 initial bundle budget measured raw, not gzipped | Approved | 2026-12-14 |
 | D-044 | B-006 decisions: SharedKernel outbox plumbing (EF Core); dead outbox events kept; Dependabot security updates on | Approved | 2026-12-14 |
+| D-045 | Auth rate-limit values; Production refuses untrusted DB certificates; custom colour check | Approved | 2026-12-15 |
 
 ---
 
@@ -497,4 +498,24 @@ All other packages follow AI_WORKFLOW §11.
 2. **Dead outbox events are kept** (DATABASE §7). After max attempts an event stays unprocessed and unpurged, for manual inspection and replay. Tooling is post-MVP.
 3. **DATABASE §1 corrected:** outbox keys are the event's `uniqueidentifier`, not `bigint IDENTITY`. This matches §7.
 4. **Dependabot security updates switched on** for the repository, alongside vulnerability alerts. Routine updates still skip major versions (#3). Security fix PRs are opened regardless.
+
+## D-045 — B-005 / B-008 refinement decisions
+
+**Status:** Approved (2026-12-15) by the Product Owner, at refinement of #5 and #8.
+
+**Decisions:**
+1. **Auth rate limits, per IP, configurable** (SECURITY §5):
+
+   | Policy | Endpoints | Limit |
+   |---|---|---|
+   | `auth-login` | login | 10 per minute |
+   | `auth-email` | register, resend verification, forgot password | 10 per 15 minutes |
+   | `auth-token` | verify email, reset password, invitation lookup and accept | 20 per 15 minutes |
+
+   - *Reasoning:* generous enough for an office behind one shared IP. Account lockout (5 failures) already protects individual accounts.
+   - *Alternatives rejected:* stricter limits (5/min, 3 per hour), which would risk colleagues locking each other out; looser limits.
+2. **Production refuses to start** if `ConnectionStrings:ServiceDesk` has `TrustServerCertificate=True`. Development and tests are unaffected.
+   - *Alternative rejected:* only logging a warning.
+3. **Colour check:** a small custom npm script, `check:colors`, run from `npm run lint`, enforces "no hex colours outside the token files" (DESIGN_SYSTEM §8).
+   - *Alternative rejected:* stylelint, an extra dependency.
 

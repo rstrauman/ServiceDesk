@@ -57,7 +57,11 @@ Recorded in MVP: login success/failure, lockout, password reset requested/comple
 ## 5. Application security controls
 
 - Baseline: **OWASP ASVS Level 1** (N-12).
-- Rate limiting (ASP.NET Core rate limiter) on login, registration, password reset, and invite acceptance.
+- Rate limiting (ASP.NET Core rate limiter) on login, registration, password reset, and invite acceptance. Per-IP limits (D-045, configurable):
+  - `auth-login` (login): 10 per minute.
+  - `auth-email` (register, resend verification, forgot password): 10 per 15 minutes.
+  - `auth-token` (verify email, reset password, invitation lookup and accept): 20 per 15 minutes.
+- In the Production environment the app **refuses to start** if the database connection string has `TrustServerCertificate=True` (D-045). It is allowed locally only.
 - Security headers: CSP, HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, frame-ancestors restriction.
 - Starting CSP (D-022):
   `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`.

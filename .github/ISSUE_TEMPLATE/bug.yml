@@ -1,0 +1,37 @@
+name: Bug
+description: Something does not behave as the approved specs say
+title: "[Bug] "
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: Quote the spec section if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Role used, screen or endpoint, data. Do not paste passwords, tokens or real personal data.
+    validations:
+      required: true
+  - type: input
+    id: trace
+    attributes:
+      label: Trace ID
+      description: The "Reference" shown on the error banner, if any.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options: ["Security / data exposure", "Blocks a workflow", "Wrong behaviour, workaround exists", "Cosmetic"]
+    validations:
+      required: true

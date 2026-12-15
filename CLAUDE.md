@@ -46,7 +46,8 @@ Never silently change an approved decision. Proposed changes: reason → impact 
 | `docs/technical/TESTING.md` | Test strategy and standards | Planned |
 | `docs/design/DESIGN_SYSTEM.md` | Tokens, components, patterns | Approved |
 | `docs/design/SCREENS.md` | Navigation, screens, states, responsive rules | Approved |
-| `docs/process/AI_WORKFLOW.md` | Delegation, branches, reviews, agent reports | Planned |
+| `docs/process/AI_WORKFLOW.md` | Delegation, branches, reviews, agent reports | Approved |
+| `docs/BACKLOG.md` | MVP backlog (source of truth moves to GitHub Issues, D-033) | Approved |
 
 ## Stack (confirmed — D-019)
 

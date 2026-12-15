@@ -1,0 +1,45 @@
+name: Story
+description: A user-facing slice of functionality (see docs/process/AI_WORKFLOW.md §7.1)
+title: "[Story] "
+labels: ["type:story"]
+body:
+  - type: textarea
+    id: story
+    attributes:
+      label: User story
+      description: As a <role>, I want <capability>, so that <benefit>.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Testable statements. Include authorization negatives (who must NOT be able to do this, and the expected 404/403).
+      placeholder: |
+        - [ ] Given …, when …, then …
+    validations:
+      required: true
+  - type: textarea
+    id: specs
+    attributes:
+      label: Spec references
+      description: The exact doc sections this story implements (e.g. API_CONTRACTS §5.2, WORKFLOWS L-9, DATABASE §4.3).
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Out of scope
+      description: Related things this story deliberately does not do.
+  - type: input
+    id: depends
+    attributes:
+      label: Depends on
+      description: Blocking issues, e.g. #12, #15
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      options: ["S", "M", "L (must be split before Ready)"]
+    validations:
+      required: true

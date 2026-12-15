@@ -35,6 +35,12 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-028 | UI preferences: light + dark, calm pro tool with bold moments, split-view workspace, mockup after specs | Approved | 2026-12-13 |
 | D-029 | Screens & navigation (SCREENS.md) | Approved | 2026-12-13 |
 | D-030 | Design system (DESIGN_SYSTEM.md) | Approved | 2026-12-13 |
+| D-031 | Build model: specialist agents implement, owner reviews every PR | Approved | 2026-12-14 |
+| D-032 | GitHub: repository `rstrauman/ServiceDesk`, used only with the `rstrauman` account | Approved | 2026-12-14 |
+| D-033 | Backlog in GitHub Issues + Projects (drafted in markdown first) | Approved | 2026-12-14 |
+| D-034 | Git workflow: short-lived branch + PR per story; protected `main` | Approved | 2026-12-14 |
+| D-035 | AI workflow, agent roster, GitHub templates (AI_WORKFLOW.md, `.claude/agents/`, `.github/`) | Approved | 2026-12-14 |
+| D-036 | MVP backlog draft (BACKLOG.md, 64 items in 5 milestones) | Approved | 2026-12-14 |
 
 ---
 
@@ -326,3 +332,56 @@ It also covers RFC 9457 error codes, enumeration-safe auth endpoints, and assump
 - a component inventory (Angular Material + custom `sd-*`)
 - requester-facing status wording
 - the WCAG 2.2 AA checklist
+
+## D-031 — Build model
+
+**Status:** Approved (2026-12-14) — resolves the "hands-on learning vs agent work" risk.
+
+**Decision:** Once development is authorized (step 10), Claude's specialist agents implement stories. Claude (main session) briefs and reviews them. The owner reviews and merges every PR.
+
+**Impact:** learning happens through review. Every PR explains *what* changed and *why*, linking the spec sections it implements (`docs/process/AI_WORKFLOW.md`).
+
+**Alternatives rejected:** a hybrid where the owner hand-builds pattern slices; owner-built with Claude assisting.
+
+## D-032 — GitHub repository & account
+
+**Status:** Approved (2026-12-14)
+
+**Decision:** The remote is `https://github.com/rstrauman/ServiceDesk` (public; it existed empty as of 2026-12-14). All GitHub operations use the **`rstrauman`** account. `rstrauman0402` is not used or added as a collaborator.
+
+**Owner action:** sign the GitHub CLI in as `rstrauman` (it is currently signed in as `rstrauman0402`, which has read-only access).
+
+## D-033 — Backlog location
+
+**Status:** Approved (2026-12-14)
+
+**Decision:** The backlog lives in GitHub Issues with a GitHub Project board (free). Claude drafts it in markdown first (`docs/BACKLOG.md`) for owner approval, then creates the issues once GitHub access works. After import, GitHub is the source of truth and the markdown draft is archived.
+
+## D-034 — Git workflow
+
+**Status:** Approved (2026-12-14)
+
+**Decision:**
+- Every story is built on its own short-lived branch and merged to `main` through a PR, only after CI passes and the owner approves.
+- `main` is protected. Details are in `docs/process/AI_WORKFLOW.md`.
+
+## D-035 — AI workflow, agents & templates
+
+**Status:** Approved (2026-12-14)
+
+**Decision:**
+- `docs/process/AI_WORKFLOW.md`:
+  - the story lifecycle (brief → agent build → Claude review → reviewer agents → PR → CI → owner squash-merge)
+  - task brief and agent report formats
+  - Definitions of Ready and Done
+  - CI jobs
+  - branch protection with no required approval count, because GitHub does not let an author approve their own PR; the owner's merge is the approval
+  - dependency policy, escalation rules and labels
+- Five agents in `.claude/agents/`: `backend-dev`, `frontend-dev`, `test-engineer`, and the read-only `security-reviewer` and `a11y-ux-reviewer`.
+- `.github/` story and bug issue forms and a PR template with a "How it works" learning section (D-031).
+
+## D-036 — MVP backlog
+
+**Status:** Approved (2026-12-14)
+
+**Decision:** `docs/BACKLOG.md`. It has 64 S/M items in five milestones (M1 Foundation → M5 Dashboards & hardening), with spec references and dependencies. Full acceptance criteria are written at refinement to Ready. Once approved and GitHub access works, the items become GitHub Issues on a Project board (D-033).

@@ -1,7 +1,7 @@
 # Project Status
 
 **Last updated:** 2026-12-13
-**Phase:** 3 — Planning; steps 1–8 complete, step 9 next (development NOT authorized)
+**Phase:** 3 — Planning; step 9 approved, GitHub setup in progress (development NOT authorized)
 **Sprint:** n/a
 
 ## Planning roadmap
@@ -35,13 +35,13 @@
 3. Carried in: ticket text is plain text (A-1); immutable comments and description (A-2, A-4).
 4. ✅ Private clickable mockup (D-028): https://claude.ai/artifact/Pih2NNW9vBXJAiyVpDCk3H. Covers the agent workspace split view (light/dark), the portal home and a ticket on a phone, and admin branding with the contrast gate. **Approved by owner 2026-12-13.**
 
-## Next up (step 9 — start in a fresh session)
+## Step 9 — in progress (2026-12-14)
 
-1. `docs/process/AI_WORKFLOW.md`: delegation rules, branch strategy, review gates, agent report format.
-2. `.claude/agents/` specialist agent definitions (planning artifacts only, no implementation).
-3. GitHub: issue/PR templates. Also fix the git upstream: `main` still tracks a missing `origin/main` (left over from the repo move); set up a new GitHub remote or unset it.
-4. Backlog: MVP epics and stories derived from the approved docs.
-5. Decide the balance of owner hands-on learning vs agent-implemented work (see Known risks).
+1. ✅ `docs/process/AI_WORKFLOW.md` (D-035). Decisions taken: D-031 agents build / owner reviews, D-032 repo `rstrauman/ServiceDesk` with the `rstrauman` account, D-033 backlog in Issues + Projects, D-034 branch + PR per story.
+2. ✅ `.claude/agents/`: backend-dev, frontend-dev, test-engineer, security-reviewer, a11y-ux-reviewer (D-035).
+3. ✅ `.github/` issue forms and PR template (D-035). GitHub CLI signed in as `rstrauman` (admin), git uses it via `gh auth setup-git`.
+4. ✅ `docs/BACKLOG.md` (D-036): 64 items, 5 milestones. Import to GitHub Issues in progress.
+5. ~~Hands-on vs agent balance~~ ✅ D-031.
 
 ## Step 7 — completed 2026-12-13
 
@@ -57,7 +57,6 @@
 
 ## Housekeeping
 
-- Old OneDrive copy deleted; only an empty folder may remain at `C:\Users\riley\OneDrive\Desktop\Projects\ServiceDeskMaster` (was locked by the previous session) — safe to delete.
 - Initial planning docs committed (`4870546`).
 
 ## Known risks
@@ -67,7 +66,6 @@
 - Internal + external scope multiplies visibility rules and portal edge cases.
 - Incidents add roughly a sprint of work to MVP.
 - Accepted gaps (D-018): GDPR erasure, attachment malware scanning.
-- Balance owner hands-on learning vs. agent-implemented work (decide before step 9).
 
 ## Blockers
 

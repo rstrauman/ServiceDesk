@@ -39,7 +39,7 @@
 
 - Options and catches are noted in ARCHITECTURE §3.7.
 - Current lean: Azure F1 + Azure SQL free offer, plus repo/README/demo video in any case.
-- **Open:** "quiet when idle" background jobs (signal + slow sweep instead of polling every few seconds). Decide before B-006 / B-013 are briefed.
+- ✅ Quiet-when-idle background jobs approved (D-040, ARCHITECTURE §3.2).
 
 ## Step 10 — readiness audit (2026-12-14)
 

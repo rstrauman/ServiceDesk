@@ -44,6 +44,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-037 | Testing strategy (TESTING.md) | Approved | 2026-12-14 |
 | D-038 | Email notification matrix incl. staff `RequesterReplied` email | Approved | 2026-12-14 |
 | D-039 | Pre-approved dependency short-list | Approved | 2026-12-14 |
+| D-040 | Background jobs are quiet when idle (signal-driven, slow fallback sweep) | Approved | 2026-12-14 |
 
 ---
 
@@ -427,4 +428,19 @@ It also covers RFC 9457 error codes, enumeration-safe auth endpoints, and assump
 - @material-symbols/svg-400
 
 All other packages follow AI_WORKFLOW §11.
+
+## D-040 — Background jobs quiet when idle
+
+**Status:** Approved (2026-12-14)
+
+**Decision (amends ARCHITECTURE §3.2):**
+- The outbox dispatcher and email sender are woken by an in-process signal when work is committed, plus a slow fallback sweep (default 5 min) that also picks up retries and anything missed after a restart.
+- Auto-close runs at startup and then on a configurable interval (default hourly).
+- No job polls every few seconds.
+
+**Reasoning:** frequent polling keeps a free serverless database awake and would use up the Azure SQL free allowance in about 2–3 days (D-023). The signal keeps emails near-instant; the sweep keeps delivery reliable.
+
+**Alternative rejected:** fixed short-interval polling.
+
+**Impact:** scope of B-006 (outbox dispatcher), B-013 (email sender) and B-044 (auto-close).
 

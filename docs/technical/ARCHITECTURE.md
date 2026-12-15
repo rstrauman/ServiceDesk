@@ -177,9 +177,11 @@ All background work runs in-process as `BackgroundService`s. There is no Hangfir
 
 | Job | Schedule | Design |
 |---|---|---|
-| **Auto-close** (L-4) | Hourly | Closes tickets in `Resolved` whose resolution is older than the configured period. Works in batches. Writes a system event per ticket and sets `ClosureReason = AutoClosed`. Idempotent, so re-running is harmless. |
-| **Outbox dispatcher** | Polls every few seconds | Delivers integration events (§3.3) to in-process handlers. Retries with backoff. |
-| **Email sender** | Polls the Notifications queue | Sends via SMTP (MailKit) with retry and backoff. Marks a message failed after N attempts and logs the failure. |
+| **Auto-close** (L-4) | At startup, then on a configurable interval (default hourly; daily on free-tier hosting) | Closes tickets in `Resolved` whose resolution is older than the configured period. Works in batches. Writes a system event per ticket and sets `ClosureReason = AutoClosed`. Idempotent, so re-running is harmless. |
+| **Outbox dispatcher** | **Signal-driven** (D-040): woken in-process right after a transaction that wrote outbox rows commits, plus a slow fallback sweep (default every 5 min) for anything missed, e.g. after a restart | Delivers integration events (§3.3) to in-process handlers. Retries with backoff. |
+| **Email sender** | **Signal-driven** (D-040): woken when Notifications queues an email, plus the same slow fallback sweep, which also picks up due retries | Sends via SMTP (MailKit) with retry and backoff. Marks a message failed after N attempts and logs the failure. |
+
+**Quiet when idle (D-040):** with no user activity, no job touches the database more often than its fallback interval, so a free serverless database can auto-pause. All intervals are configuration values.
 
 **Assumption:** MVP runs as a single instance. If it is ever scaled out, each job takes a SQL Server application lock (`sp_getapplock`) so only one instance runs it.
 
@@ -243,10 +245,7 @@ The target is chosen later, under a **zero-cost constraint**: every component mu
 - **Ruled out:**
   - Render, Railway, Fly.io free tiers: no SQL Server, ephemeral disk, or no free tier.
   - Oracle Always Free ARM: SQL Server does not run on ARM.
-- **Design note (not yet decided):** the §3.2 jobs poll every few seconds. On a per-second-billed free database that keeps it awake and would use up the monthly allowance in about 2–3 days. The proposed fix is "quiet when idle":
-  - the outbox dispatcher and email sender are woken by an in-process signal after commit, with a slow fallback sweep (about 5 min);
-  - auto-close runs at startup and then on a configurable interval.
-  - To be decided before B-006 / B-013 are briefed.
+- **Background jobs are quiet when idle** (§3.2, D-040). Polling every few seconds would keep a per-second-billed free database awake and use up its monthly allowance in about 2–3 days.
 - **At M5:**
   1. Re-check the terms.
   2. Spike: does FTS work on the Azure SQL free database, and is the cold start acceptable?

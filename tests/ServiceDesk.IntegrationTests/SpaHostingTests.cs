@@ -7,7 +7,7 @@ namespace ServiceDesk.IntegrationTests;
 /// <summary>SPA fallback rules from ARCHITECTURE §3.1, against a test-controlled web root.</summary>
 public sealed class SpaHostingTests(SpaHostingTests.SpaFactory factory) : IClassFixture<SpaHostingTests.SpaFactory>
 {
-    private const string IndexMarker = "<!-- sd-test-index -->";
+    private const string _indexMarker = "<!-- sd-test-index -->";
 
     [Theory]
     [InlineData("/")]
@@ -21,7 +21,7 @@ public sealed class SpaHostingTests(SpaHostingTests.SpaFactory factory) : IClass
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
-        Assert.Contains(IndexMarker, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Contains(_indexMarker, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Theory]
@@ -37,7 +37,7 @@ public sealed class SpaHostingTests(SpaHostingTests.SpaFactory factory) : IClass
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.NotEqual("text/html", response.Content.Headers.ContentType?.MediaType);
-        Assert.DoesNotContain(IndexMarker, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.DoesNotContain(_indexMarker, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class SpaHostingTests(SpaHostingTests.SpaFactory factory) : IClass
         private readonly string _webRoot = System.IO.Directory.CreateTempSubdirectory("sd-spa-").FullName;
 
         public SpaFactory() =>
-            File.WriteAllText(Path.Combine(_webRoot, "index.html"), $"<!doctype html><html><body>{IndexMarker}</body></html>");
+            File.WriteAllText(Path.Combine(_webRoot, "index.html"), $"<!doctype html><html><body>{_indexMarker}</body></html>");
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
             builder.UseEnvironment("Production").UseWebRoot(_webRoot);

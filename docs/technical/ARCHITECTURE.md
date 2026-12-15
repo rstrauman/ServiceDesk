@@ -126,6 +126,8 @@ ServiceDesk.Ticketing/
 
 **Rule:** no business logic in SharedKernel.
 
+**HTTP mapping (D-042):** SharedKernel may reference the ASP.NET Core shared framework so that it can hold the API error vocabulary: the `ProblemCodes` constants and the `ApiProblem` factory that module endpoints use to return coded Problem Details (API_CONTRACTS §1.3). These hold HTTP mapping data only.
+
 ### 2.6 Frontend structure (high level; detail in step 8)
 
 - Angular standalone components and signals. No NgRx in MVP.

@@ -46,6 +46,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-039 | Pre-approved dependency short-list (amended: + @angular-eslint) | Approved | 2026-12-14 |
 | D-040 | Background jobs are quiet when idle (signal-driven, slow fallback sweep) | Approved | 2026-12-14 |
 | D-041 | Development authorized; Sprint 1 (M1 Foundation) starts | Approved | 2026-12-14 |
+| D-042 | B-004 spec amendments: SharedKernel HTTP mapping; `method-not-allowed`, `bad-request`, 32-hex `traceId` | Approved | 2026-12-14 |
 
 ---
 
@@ -458,4 +459,17 @@ All other packages follow AI_WORKFLOW §11.
 - "Enforce for admins" switched on for `main`; from now on every change goes through a PR.
 - B-001 – B-003 refined to Ready.
 - Work follows AI_WORKFLOW (D-031, D-034, D-035).
+
+## D-042 — B-004 spec amendments
+
+**Status:** Approved (2026-12-14) by the Product Owner, raised by the builder agent on #4.
+
+**Decisions:**
+1. **SharedKernel may reference the ASP.NET Core shared framework**, to hold the error vocabulary (`ProblemCodes`, `ApiProblem`) that every module uses. It still holds no business logic (ARCHITECTURE §2.5).
+   - *Reasoning:* modules already reference the framework, and modules can't reference the Host. This gives one shared way to return coded errors.
+   - *Alternative rejected:* constants only, with every endpoint building the full problem response by hand.
+2. **New error codes (API_CONTRACTS §1.3):**
+   - `405 method-not-allowed`
+   - `bad-request` as the fallback for any other framework-produced 4xx.
+3. **`traceId` format:** `traceId` is the 32-hex W3C trace ID, the same value as in the log scope and the `X-Correlation-Id` header.
 

@@ -1,24 +1,32 @@
+import { Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { App } from './app';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { AdminHome } from './admin/admin-home';
+import { routes } from './app.routes';
+import { PortalHome } from './portal/portal-home';
+import { WorkspaceHome } from './workspace/workspace-home';
 
-describe('App', () => {
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [App],
-    })
-      .compileComponents();
+describe('app routes', () => {
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
   });
 
-  it('should create the app', () => {
-    const fixture = TestBed.createComponent(App);
-    const app = fixture.componentInstance;
-    expect(app).toBeTruthy();
+  it('redirects / to /portal', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/', PortalHome);
+    expect(TestBed.inject(Router).url).toBe('/portal');
   });
 
-  it('should render title', async () => {
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, web');
+  const areas: [string, Type<unknown>, string][] = [
+    ['/portal', PortalHome, 'Portal'],
+    ['/workspace', WorkspaceHome, 'Workspace'],
+    ['/admin', AdminHome, 'Admin'],
+  ];
+
+  it.each(areas)('%s lazy-loads its placeholder page', async (url, component, heading) => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url, component);
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe(heading);
   });
 });

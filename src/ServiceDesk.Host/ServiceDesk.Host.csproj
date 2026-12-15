@@ -1,6 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <SpaRoot>$(MSBuildProjectDirectory)/../web/</SpaRoot>
+    <!-- Export the OpenAPI document at build time to src/web/openapi.json (API_CONTRACTS §1.7). -->
+    <OpenApiDocumentsDirectory>$(SpaRoot)</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../ServiceDesk.SharedKernel/ServiceDesk.SharedKernel.csproj" />
@@ -10,4 +20,21 @@
     <ProjectReference Include="../Modules/Configuration/ServiceDesk.Configuration/ServiceDesk.Configuration.csproj" />
     <ProjectReference Include="../Modules/Notifications/ServiceDesk.Notifications/ServiceDesk.Notifications.csproj" />
   </ItemGroup>
+
+  <!--
+    On publish, build the Angular app (production) and copy it into the published wwwroot
+    (ARCHITECTURE §3.1). Skip with -p:SkipSpaBuild=true when the SPA is built separately.
+  -->
+  <Target Name="PublishSpa" AfterTargets="ComputeFilesToPublish" Condition="'$(SkipSpaBuild)' != 'true'">
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm ci" Condition="!Exists('$(SpaRoot)node_modules')" />
+    <Exec WorkingDirectory="$(SpaRoot)" Command="npm run build" />
+    <ItemGroup>
+      <SpaDistFiles Include="$(SpaRoot)dist/web/browser/**" />
+      <ResolvedFileToPublish Include="@(SpaDistFiles->'%(FullPath)')" Exclude="@(ResolvedFileToPublish)">
+        <RelativePath>wwwroot/%(RecursiveDir)%(Filename)%(Extension)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 </Project>

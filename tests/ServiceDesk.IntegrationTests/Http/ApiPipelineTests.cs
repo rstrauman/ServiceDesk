@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Text;
 using Microsoft.Extensions.Logging;
 
@@ -135,5 +136,82 @@ public sealed class ApiPipelineTests : IAsyncLifetime
 
         await ProblemAssert.IsProblemAsync(response, HttpStatusCode.RequestEntityTooLarge, "payload-too-large");
         ProblemAssert.HasNoStore(response);
+    }
+
+    [Fact]
+    public async Task N11_exception_during_routing_returns_generic_500_problem()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri("/api/test/routing-throws/1", UriKind.Relative));
+        request.Headers.Accept.ParseAdd("text/html");
+        using var response = await _host.Client.SendAsync(request, Ct);
+
+        var body = await ProblemAssert.IsProblemAsync(response, HttpStatusCode.InternalServerError, "server-error");
+        ProblemAssert.HasNoStore(response);
+        Assert.DoesNotContain(TestApiHost.LeakMarker, body.GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task N11_short_circuit_after_routing_still_gets_problem_details_and_headers()
+    {
+        using var response = await _host.Client.GetAsync(new Uri("/api/test/secure", UriKind.Relative), Ct);
+
+        await ProblemAssert.IsProblemAsync(response, HttpStatusCode.Unauthorized, "unauthenticated");
+        ProblemAssert.HasNoStore(response);
+    }
+
+    [Theory]
+    [InlineData("/api/test/body", "multipart/form-data; boundary=x", (1024 * 1024) + 1, HttpStatusCode.RequestEntityTooLarge)]
+    [InlineData("/api/test/upload", "application/json", (1024 * 1024) + 1, HttpStatusCode.RequestEntityTooLarge)]
+    [InlineData("/api/test/upload", "multipart/mixed; boundary=x", (1024 * 1024) + 1, HttpStatusCode.RequestEntityTooLarge)]
+    [InlineData("/api/test/upload", "multipart/form-data; boundary=x", 51 * 1024 * 1024, HttpStatusCode.OK)]
+    [InlineData("/api/test/upload", "multipart/form-data; boundary=x", (51 * 1024 * 1024) + 1, HttpStatusCode.RequestEntityTooLarge)]
+    public async Task N11_upload_limit_needs_endpoint_opt_in_and_form_data(string path, string contentType, int size, HttpStatusCode expected)
+    {
+        using var content = new ByteArrayContent(new byte[size]);
+        content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
+
+        using var response = await _host.Client.PostAsync(new Uri(path, UriKind.Relative), content, Ct);
+
+        if (expected == HttpStatusCode.OK)
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal($$"""{"length":{{size}}}""", await response.Content.ReadAsStringAsync(Ct));
+        }
+        else
+        {
+            await ProblemAssert.IsProblemAsync(response, expected, "payload-too-large");
+        }
+
+        ProblemAssert.HasNoStore(response);
+    }
+
+    [Fact]
+    public async Task N11_endpoint_allowing_public_caching_gets_max_age_on_success()
+    {
+        using var response = await _host.Client.GetAsync(new Uri("/api/test/logo", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("public, max-age=300", response.Headers.CacheControl?.ToString());
+    }
+
+    [Fact]
+    public async Task N11_endpoint_allowing_public_caching_still_sends_no_store_on_errors()
+    {
+        using var response = await _host.Client.GetAsync(new Uri("/api/test/logo-missing", UriKind.Relative), Ct);
+
+        await ProblemAssert.IsProblemAsync(response, HttpStatusCode.NotFound, "not-found");
+        ProblemAssert.HasNoStore(response);
+    }
+
+    [Fact]
+    public async Task N11_missing_per_request_body_limit_feature_is_logged_once()
+    {
+        // TestServer has no IHttpMaxRequestBodySizeFeature, so only Content-Length can be checked there.
+        for (var i = 0; i < 2; i++)
+        {
+            using var response = await _host.Client.GetAsync(new Uri("/api/test/sample", UriKind.Relative), Ct);
+        }
+
+        Assert.Single(_host.Logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("request body limit", StringComparison.Ordinal));
     }
 }

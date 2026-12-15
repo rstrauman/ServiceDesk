@@ -1,8 +1,9 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using ServiceDesk.SharedKernel.Http;
+using KestrelServerOptions = Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions;
 
 namespace ServiceDesk.Host.Http;
 
@@ -12,9 +13,6 @@ namespace ServiceDesk.Host.Http;
 /// </summary>
 public static class ServiceDeskHttpExtensions
 {
-    public const long JsonBodyLimitBytes = 1024 * 1024;
-    public const long MultipartBodyLimitBytes = 51 * 1024 * 1024;
-
     private const string _readyTag = "ready";
 
     public static IServiceCollection AddServiceDeskHttp(this IServiceCollection services)
@@ -26,6 +24,9 @@ public static class ServiceDeskHttpExtensions
         // Registered before AddProblemDetails so it is chosen over the default writer.
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IProblemDetailsWriter, ApiProblemDetailsWriter>());
         services.AddProblemDetails();
+
+        // Server-wide 1 MB cap (Kestrel's default is ~30 MB); raised per request only for opted-in uploads.
+        services.Configure<KestrelServerOptions>(o => o.Limits.MaxRequestBodySize = RequestBodyLimitMiddleware.DefaultLimitBytes);
         services.Configure<ExceptionHandlerOptions>(o =>
             o.StatusCodeSelector = ex => ex is BadHttpRequestException bad ? bad.StatusCode : StatusCodes.Status500InternalServerError);
 
@@ -50,11 +51,14 @@ public static class ServiceDeskHttpExtensions
         // Never the developer exception page: details go to the log, the client gets a generic 500.
         app.UseExceptionHandler();
 
-        app.UseWhen(IsApi, api =>
-        {
-            api.UseStatusCodePages(); // Empty 4xx/5xx (unknown route, wrong method, ...) become Problem Details.
-            api.Use(LimitRequestBody);
-        });
+        // Empty 4xx/5xx (unknown route, wrong method, 401/403 short-circuits, ...) become Problem Details.
+        app.UseWhen(IsApi, api => api.UseStatusCodePages());
+
+        // Explicit, so routing (and everything after it) is inside the handlers above.
+        app.UseRouting();
+        app.UseWhen(IsApi, api => api.UseMiddleware<RequestBodyLimitMiddleware>());
+
+        // B-005 / B-012: UseAuthentication() and UseAuthorization() go here, after routing and the body limit.
 
         app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
         app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = r => r.Tags.Contains(_readyTag) });
@@ -75,7 +79,7 @@ public static class ServiceDeskHttpExtensions
             context.Response.Headers[Correlation.HeaderName] = correlationId;
             if (isApi)
             {
-                context.Response.Headers.CacheControl = "no-store";
+                context.Response.Headers.CacheControl = CacheControlFor(context);
             }
 
             return Task.CompletedTask;
@@ -84,23 +88,10 @@ public static class ServiceDeskHttpExtensions
         return next(context);
     }
 
-    private static Task LimitRequestBody(HttpContext context, RequestDelegate next)
-    {
-        var isMultipart = context.Request.ContentType?.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase) ?? false;
-        var limit = isMultipart ? MultipartBodyLimitBytes : JsonBodyLimitBytes;
-
-        if (context.Request.ContentLength > limit)
-        {
-            context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge; // Written as Problem Details by status code pages.
-            return Task.CompletedTask;
-        }
-
-        // Chunked bodies: the server (Kestrel/IIS) enforces the limit while the body is read.
-        if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } feature)
-        {
-            feature.MaxRequestBodySize = limit;
-        }
-
-        return next(context);
-    }
+    /// <summary><c>no-store</c> unless a successful response comes from an endpoint that allows public caching.</summary>
+    private static string CacheControlFor(HttpContext context) =>
+        context.Response.StatusCode is >= 200 and < 300
+            && context.GetEndpoint()?.Metadata.GetMetadata<PublicCachingMetadata>() is { } caching
+            ? $"public, max-age={(long)caching.MaxAge.TotalSeconds}"
+            : "no-store";
 }

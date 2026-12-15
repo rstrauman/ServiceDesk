@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -14,6 +15,17 @@ public enum SampleStatus
 {
     InProgress,
     OnRequester,
+}
+
+internal sealed record BodyLength(long Length);
+
+internal sealed class SimulatedAuthMetadata;
+
+/// <summary>Throws while routing matches, to prove routing runs inside the exception handler.</summary>
+internal sealed class ThrowingRouteConstraint : IRouteConstraint
+{
+    public bool Match(HttpContext? httpContext, IRouter? route, string routeKey, RouteValueDictionary values, RouteDirection routeDirection) =>
+        throw new InvalidOperationException(TestApiHost.LeakMarker);
 }
 
 internal sealed record Sample(string? Name, SampleStatus Status, DateTimeOffset At);
@@ -35,27 +47,49 @@ internal sealed class TestApiHost : IAsyncDisposable
 
     private readonly WebApplication _app;
 
-    private TestApiHost(WebApplication app, CapturingLoggerProvider logs)
+    private TestApiHost(WebApplication app, CapturingLoggerProvider logs, HttpClient client)
     {
         _app = app;
         Logs = logs;
-        Client = app.GetTestClient();
+        Client = client;
     }
 
     public HttpClient Client { get; }
 
     public CapturingLoggerProvider Logs { get; }
 
-    public static async Task<TestApiHost> StartAsync()
+    /// <param name="kestrel">Listen on a real loopback socket (Kestrel) instead of the in-memory TestServer.</param>
+    public static async Task<TestApiHost> StartAsync(bool kestrel = false)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
-        builder.WebHost.UseTestServer();
+        if (kestrel)
+        {
+            builder.WebHost.UseUrls("http://127.0.0.1:0");
+        }
+        else
+        {
+            builder.WebHost.UseTestServer();
+        }
+
         var logs = new CapturingLoggerProvider();
         builder.Logging.ClearProviders().AddProvider(logs).SetMinimumLevel(LogLevel.Information);
         builder.Services.AddServiceDeskHttp();
+        builder.Services.Configure<RouteOptions>(o => o.SetParameterPolicy<ThrowingRouteConstraint>("throws"));
 
         var app = builder.Build();
         app.UseServiceDeskHttp();
+
+        // Stands in for B-005/B-012 auth: a short-circuit after routing, decided by endpoint metadata.
+        app.Use((context, next) =>
+        {
+            if (context.GetEndpoint()?.Metadata.GetMetadata<SimulatedAuthMetadata>() is not null)
+            {
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            }
+
+            return next(context);
+        });
 
         var api = app.MapGroup("/api/test");
         api.MapGet("/throw", (ILoggerFactory loggers) =>
@@ -73,21 +107,29 @@ internal sealed class TestApiHost : IAsyncDisposable
         }));
         api.MapGet("/server-problem", () => TypedResults.Problem(
             detail: LeakMarker, statusCode: 500, extensions: new Dictionary<string, object?> { ["exception"] = LeakMarker }));
-        api.MapPost("/body", async (HttpRequest request, CancellationToken ct) =>
-        {
-            var buffer = new byte[81920];
-            long length = 0;
-            int read;
-            while ((read = await request.Body.ReadAsync(buffer, ct)) > 0)
-            {
-                length += read;
-            }
-
-            return TypedResults.Ok(new { length });
-        });
+        api.MapGet("/routing-throws/{id:throws}", (string id) => TypedResults.Ok(id));
+        api.MapPost("/body", ReadBodyAsync);
+        api.MapPost("/upload", ReadBodyAsync).WithUploadLimit();
+        api.MapGet("/secure", () => TypedResults.Ok()).WithMetadata(new SimulatedAuthMetadata());
+        api.MapGet("/logo", () => TypedResults.Bytes([1, 2, 3], "image/png")).AllowPublicCaching(TimeSpan.FromMinutes(5));
+        api.MapGet("/logo-missing", () => TypedResults.NotFound()).AllowPublicCaching(TimeSpan.FromMinutes(5));
 
         await app.StartAsync();
-        return new TestApiHost(app, logs);
+        var client = kestrel ? new HttpClient { BaseAddress = new Uri(app.Urls.First()) } : app.GetTestClient();
+        return new TestApiHost(app, logs, client);
+    }
+
+    private static async Task<Ok<BodyLength>> ReadBodyAsync(HttpRequest request, CancellationToken ct)
+    {
+        var buffer = new byte[81920];
+        long length = 0;
+        int read;
+        while ((read = await request.Body.ReadAsync(buffer, ct)) > 0)
+        {
+            length += read;
+        }
+
+        return TypedResults.Ok(new BodyLength(length));
     }
 
     public async ValueTask DisposeAsync()

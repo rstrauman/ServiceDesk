@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.OpenApi;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace ServiceDesk.IntegrationTests.Http;
 
@@ -68,8 +70,7 @@ public sealed class HostPipelineTests(ServiceDeskFactory factory) : IClassFixtur
     [Theory]
     [InlineData("application/json", _oneMegabyte, HttpStatusCode.NotFound)]
     [InlineData("application/json", _oneMegabyte + 1, HttpStatusCode.RequestEntityTooLarge)]
-    [InlineData("multipart/form-data; boundary=x", 2 * _oneMegabyte, HttpStatusCode.NotFound)]
-    [InlineData("multipart/form-data; boundary=x", (51 * _oneMegabyte) + 1, HttpStatusCode.RequestEntityTooLarge)]
+    [InlineData("multipart/form-data; boundary=x", _oneMegabyte + 1, HttpStatusCode.RequestEntityTooLarge)]
     public async Task N11_api_request_body_limits(string contentType, int size, HttpStatusCode expected)
     {
         using var client = factory.CreateClient();
@@ -77,10 +78,17 @@ public sealed class HostPipelineTests(ServiceDeskFactory factory) : IClassFixtur
         content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
 
         // No /api endpoint takes a body yet: a body within the limit reaches routing (404), one over it is 413.
+        // Multipart gets no more than 1 MB unless the endpoint opts in (ApiPipelineTests).
         using var response = await client.PostAsync(new Uri("/api/does-not-exist", UriKind.Relative), content, Ct);
 
         var code = expected == HttpStatusCode.NotFound ? "not-found" : "payload-too-large";
         await ProblemAssert.IsProblemAsync(response, expected, code);
         ProblemAssert.HasNoStore(response);
     }
+
+    [Fact]
+    public void N11_kestrel_server_wide_body_limit_is_1_MB() =>
+        Assert.Equal(
+            _oneMegabyte,
+            factory.Services.GetRequiredService<IOptions<KestrelServerOptions>>().Value.Limits.MaxRequestBodySize);
 }

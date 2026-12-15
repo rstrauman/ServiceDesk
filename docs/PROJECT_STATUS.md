@@ -1,7 +1,7 @@
 # Project Status
 
 **Last updated:** 2026-12-14
-**Phase:** 4 — Development (authorized 2026-12-14, D-041). Sprint 1 = M1 Foundation.
+**Phase:** 4 — Development (authorized 2026-12-14, D-041). Sprint 1 = M1 Foundation, 5 of 10 merged.
 **Sprint:** n/a
 
 ## Planning roadmap
@@ -37,10 +37,43 @@
 
 ## Sprint 1 — M1 Foundation (started 2026-12-14)
 
-- B-001 – B-003 refined to Ready (acceptance criteria on the GitHub issues).
-- In progress: **B-001** backend scaffold (`backend-dev`, branch `chore/1-backend-scaffold`).
-- Next: B-002 (Angular workspace) after B-001 merges, then B-003 (CI). B-004, B-006, B-007, B-010 can follow B-001 in parallel (max 2 builds at once).
-- Board: https://github.com/users/rstrauman/projects/1
+**Progress: 5 of 10 merged.** Board: https://github.com/users/rstrauman/projects/1
+
+| Story | Status | PR |
+|---|---|---|
+| B-001 Backend scaffold | ✅ Merged | #66 |
+| B-002 Angular workspace | ✅ Merged | #67 |
+| B-003 CI (4 required checks) | ✅ Merged | #74 |
+| B-004 Cross-cutting HTTP | ✅ Merged | #71 |
+| B-006 Integration-event outbox | ✅ Merged | #73 |
+| B-005 Security headers, cookies, antiforgery, rate limiting | Backlog: needs acceptance criteria | — |
+| B-007 File storage | Backlog: needs acceptance criteria | — |
+| B-008 Design tokens, theme, shells | Backlog: needs acceptance criteria | — |
+| B-009 Shared UI batch 1 | Backlog: needs acceptance criteria (after B-008) | — |
+| B-010 Seeder and demo data | Backlog: needs acceptance criteria | — |
+
+**Decisions this sprint:**
+- D-041: development authorized.
+- D-042: SharedKernel HTTP vocabulary, `method-not-allowed`/`bad-request`, 32-hex `traceId`.
+- D-043: N-3 budget measured raw.
+- D-044: SharedKernel outbox plumbing, dead events kept, Dependabot security updates on.
+- `@angular-eslint` pre-approved (D-039 amendment).
+
+**Repo state:**
+- `main` requires PRs plus the `backend`, `backend-integration`, `frontend` and `security` checks, with branches up to date. Admins are included.
+- Dependabot: weekly NuGet, npm and Actions updates, majors skipped; security updates on.
+- Test DB fixture: `tests/ServiceDesk.IntegrationTests/Sql/SqlServerTestDatabase.cs`. It creates `sd_test_*` databases only.
+
+**Next session — start here:**
+1. Refine **B-005** to Ready. Include the 6 carried-over security items in the #5 comment. The most important: auth must not block the anonymous SPA shell.
+2. Refine **B-008** to Ready. It's frontend only, so it can run in parallel with B-005.
+3. Then B-007 (`security` label) and B-010; B-009 after B-008.
+
+**Follow-ups noted, not yet scheduled:**
+- In `ServiceDesk.*` code, a bare `Directory` resolves to the module namespace. Write `System.IO.Directory` in full.
+- Build-time OpenAPI export boots `Program.cs`. Modules that do startup I/O need a guard (from B-011 on).
+- There is no Angular not-found route yet (a later UI story).
+- First module that adopts the outbox: add a check that `[IntegrationEvent]` names are unique.
 
 ## Hosting thoughts (2026-12-14) — still deferred to M5 (D-023)
 

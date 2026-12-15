@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Net.Http.Headers;
 using ServiceDesk.SharedKernel.Http;
 using KestrelServerOptions = Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions;
 
@@ -34,6 +35,8 @@ public static class ServiceDeskHttpExtensions
         services.Configure<LoggerFactoryOptions>(o =>
             o.ActivityTrackingOptions = ActivityTrackingOptions.TraceId | ActivityTrackingOptions.SpanId);
         services.AddSingleton<DistributedContextPropagator>(new Correlation.IgnoreInboundPropagator());
+
+        services.AddTransient<IStartupFilter, PublicCachingGuard>();
 
         services.AddHealthChecks()
             .AddCheck<SqlServerHealthCheck>("sqlserver", HealthStatus.Unhealthy, [_readyTag], TimeSpan.FromSeconds(5));
@@ -88,10 +91,25 @@ public static class ServiceDeskHttpExtensions
         return next(context);
     }
 
-    /// <summary><c>no-store</c> unless a successful response comes from an endpoint that allows public caching.</summary>
-    private static string CacheControlFor(HttpContext context) =>
-        context.Response.StatusCode is >= 200 and < 300
+    /// <summary>
+    /// <c>no-store</c> unless the endpoint allows public caching and the response is safe to share: 2xx,
+    /// GET/HEAD, anonymous caller, no <c>Set-Cookie</c>, and nothing upstream (e.g. antiforgery) asked for
+    /// <c>no-store</c>/<c>private</c>. Runs at OnStarting, after auth and antiforgery have added their headers.
+    /// </summary>
+    private static string CacheControlFor(HttpContext context)
+    {
+        var request = context.Request;
+        var response = context.Response;
+        var existing = response.Headers.CacheControl.ToString();
+
+        return response.StatusCode is >= 200 and < 300
+            && (HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method))
+            && context.User.Identity?.IsAuthenticated != true
+            && !response.Headers.ContainsKey(HeaderNames.SetCookie)
+            && !existing.Contains("no-store", StringComparison.OrdinalIgnoreCase)
+            && !existing.Contains("private", StringComparison.OrdinalIgnoreCase)
             && context.GetEndpoint()?.Metadata.GetMetadata<PublicCachingMetadata>() is { } caching
             ? $"public, max-age={(long)caching.MaxAge.TotalSeconds}"
             : "no-store";
+    }
 }

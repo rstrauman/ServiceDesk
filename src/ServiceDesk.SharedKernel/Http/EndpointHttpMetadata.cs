@@ -15,7 +15,7 @@ public sealed class UploadLimitMetadata
     }
 }
 
-/// <summary>Endpoint opt-out of the default <c>Cache-Control: no-store</c> for successful responses (e.g. the public logo).</summary>
+/// <summary>Endpoint opt-out of the default <c>Cache-Control: no-store</c>; see <see cref="EndpointHttpMetadataExtensions.AllowPublicCaching{TBuilder}"/>.</summary>
 public sealed class PublicCachingMetadata(TimeSpan maxAge)
 {
     public TimeSpan MaxAge { get; } = maxAge;
@@ -28,7 +28,12 @@ public static class EndpointHttpMetadataExtensions
         where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(new UploadLimitMetadata());
 
-    /// <summary>Sends <c>Cache-Control: public, max-age=…</c> on 2xx responses instead of <c>no-store</c>. Errors stay <c>no-store</c>.</summary>
+    /// <summary>
+    /// For <b>anonymous, non-personal resources only</b> (the branding logo). Sends
+    /// <c>Cache-Control: public, max-age=…</c> instead of <c>no-store</c>, but only for a 2xx response to
+    /// GET/HEAD from an unauthenticated caller with no <c>Set-Cookie</c> and no stricter Cache-Control set
+    /// by other middleware. Startup fails if the endpoint also requires authorization.
+    /// </summary>
     public static TBuilder AllowPublicCaching<TBuilder>(this TBuilder builder, TimeSpan maxAge)
         where TBuilder : IEndpointConventionBuilder
     {

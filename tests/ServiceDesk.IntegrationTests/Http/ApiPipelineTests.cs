@@ -186,24 +186,6 @@ public sealed class ApiPipelineTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task N11_endpoint_allowing_public_caching_gets_max_age_on_success()
-    {
-        using var response = await _host.Client.GetAsync(new Uri("/api/test/logo", UriKind.Relative), Ct);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal("public, max-age=300", response.Headers.CacheControl?.ToString());
-    }
-
-    [Fact]
-    public async Task N11_endpoint_allowing_public_caching_still_sends_no_store_on_errors()
-    {
-        using var response = await _host.Client.GetAsync(new Uri("/api/test/logo-missing", UriKind.Relative), Ct);
-
-        await ProblemAssert.IsProblemAsync(response, HttpStatusCode.NotFound, "not-found");
-        ProblemAssert.HasNoStore(response);
-    }
-
-    [Fact]
     public async Task N11_missing_per_request_body_limit_feature_is_logged_once()
     {
         // TestServer has no IHttpMaxRequestBodySizeFeature, so only Content-Length can be checked there.

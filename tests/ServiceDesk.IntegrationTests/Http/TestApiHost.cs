@@ -1,8 +1,10 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -39,6 +41,7 @@ internal sealed class TestApiHost : IAsyncDisposable
 {
     public const string LeakMarker = "SECRET-LEAK-MARKER-7f3a";
     public const string TestLogCategory = "ServiceDesk.TestEndpoint";
+    public const string AuthenticatedHeader = "X-Test-Authenticated";
 
     public static readonly DateTimeOffset SampleTime = new(2026, 12, 13, 10, 15, 0, 123, TimeSpan.FromHours(1));
 
@@ -59,7 +62,9 @@ internal sealed class TestApiHost : IAsyncDisposable
     public CapturingLoggerProvider Logs { get; }
 
     /// <param name="kestrel">Listen on a real loopback socket (Kestrel) instead of the in-memory TestServer.</param>
-    public static async Task<TestApiHost> StartAsync(bool kestrel = false)
+    /// <param name="removeServerBodyCap">Lift Kestrel's server-wide 1 MB cap so only the per-request limit applies.</param>
+    /// <param name="mapExtra">Maps extra test endpoints under <c>/api/test</c>.</param>
+    public static async Task<TestApiHost> StartAsync(bool kestrel = false, bool removeServerBodyCap = false, Action<RouteGroupBuilder>? mapExtra = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
         if (kestrel)
@@ -75,13 +80,23 @@ internal sealed class TestApiHost : IAsyncDisposable
         builder.Logging.ClearProviders().AddProvider(logs).SetMinimumLevel(LogLevel.Information);
         builder.Services.AddServiceDeskHttp();
         builder.Services.Configure<RouteOptions>(o => o.SetParameterPolicy<ThrowingRouteConstraint>("throws"));
+        if (removeServerBodyCap)
+        {
+            builder.Services.Configure<KestrelServerOptions>(o => o.Limits.MaxRequestBodySize = null);
+        }
 
         var app = builder.Build();
         app.UseServiceDeskHttp();
 
-        // Stands in for B-005/B-012 auth: a short-circuit after routing, decided by endpoint metadata.
+        // Stands in for B-005/B-012 auth: a short-circuit after routing, decided by endpoint metadata,
+        // and a signed-in principal when the request carries the test header.
         app.Use((context, next) =>
         {
+            if (context.Request.Headers.ContainsKey(AuthenticatedHeader))
+            {
+                context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "agent")], "Test"));
+            }
+
             if (context.GetEndpoint()?.Metadata.GetMetadata<SimulatedAuthMetadata>() is not null)
             {
                 context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -111,8 +126,21 @@ internal sealed class TestApiHost : IAsyncDisposable
         api.MapPost("/body", ReadBodyAsync);
         api.MapPost("/upload", ReadBodyAsync).WithUploadLimit();
         api.MapGet("/secure", () => TypedResults.Ok()).WithMetadata(new SimulatedAuthMetadata());
-        api.MapGet("/logo", () => TypedResults.Bytes([1, 2, 3], "image/png")).AllowPublicCaching(TimeSpan.FromMinutes(5));
+        api.MapMethods("/logo", ["GET", "HEAD", "POST"], () => TypedResults.Bytes([1, 2, 3], "image/png"))
+            .AllowPublicCaching(TimeSpan.FromMinutes(5));
+        api.MapGet("/logo-with-cookie", (HttpResponse response) =>
+        {
+            response.Cookies.Append("session", "renewed");
+            return TypedResults.Bytes([1, 2, 3], "image/png");
+        }).AllowPublicCaching(TimeSpan.FromMinutes(5));
+        api.MapGet("/logo-private", (HttpResponse response) =>
+        {
+            response.Headers.CacheControl = "no-cache, no-store";
+            return TypedResults.Bytes([1, 2, 3], "image/png");
+        }).AllowPublicCaching(TimeSpan.FromMinutes(5));
         api.MapGet("/logo-missing", () => TypedResults.NotFound()).AllowPublicCaching(TimeSpan.FromMinutes(5));
+
+        mapExtra?.Invoke(api);
 
         await app.StartAsync();
         var client = kestrel ? new HttpClient { BaseAddress = new Uri(app.Urls.First()) } : app.GetTestClient();

@@ -211,7 +211,7 @@ Every command except comments takes `version` (C-3). Each successful command ret
 | Method & path | Body | Rules & errors |
 |---|---|---|
 | `POST /api/tickets` | multipart `{ title, description, categoryId, requesterId?, urgency?, priorityId?, owningTeamId?, assigneeId?, followUpOfNumber? }` + files | `requesterId` omitted means self. The requester must be an active requester or staff (D-009). Team defaults to the category's team (D-025). The assignee must be a member of the owning team. Returns `201 Ticket`. |
-| `PATCH /api/tickets/{number}` | `{ version, title?, categoryId?, priorityId?, urgency? }` | Only the fields present change, each with its own event. Description is not editable (Assumption A-4). Not allowed when Closed. |
+| `PATCH /api/tickets/{number}` | `{ version, title?, categoryId?, priorityId?, urgency? }` | Only the fields present change, each with its own event. Description is not editable (Assumption AS-4). Not allowed when Closed. |
 | `POST …/{number}/accept` | `{ version }` | New → Open (L-1) |
 | `POST …/{number}/assign` | `{ version, assigneeId \| null }` | Agents may assign **themselves** or unassign themselves. Team Leads may assign anyone in led teams. Keeps status (L-8), except New → Open. Unassigning from In Progress returns `409 invalid-transition`. |
 | `POST …/{number}/transfer` | `{ version, teamId, reason }` | `reason` is required and stored as an internal note. Clears the assignee and sets status Open (L-9). Allowed for the current assignee or a lead of the owning team (matrix). |
@@ -294,6 +294,6 @@ Phase 1.1 trend reporting will add `/api/reports/...`.
 
 | ID | Assumption |
 |---|---|
-| A-4 | Staff can edit a ticket's title, category, priority and urgency. The **description is immutable** after creation; corrections go in comments, consistent with A-2. |
-| A-5 | Staff cannot withdraw on behalf of a requester (L-6 is a requester action). |
-| A-6 | No `Idempotency-Key` support in MVP. The SPA disables submit buttons while a request is in flight. Candidate for post-MVP. |
+| AS-4 | Staff can edit a ticket's title, category, priority and urgency. The **description is immutable** after creation; corrections go in comments, consistent with AS-2. |
+| AS-5 | Staff cannot withdraw on behalf of a requester (L-6 is a requester action). |
+| AS-6 | No `Idempotency-Key` support in MVP. The SPA disables submit buttons while a request is in flight. Candidate for post-MVP. |

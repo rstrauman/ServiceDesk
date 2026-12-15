@@ -197,6 +197,7 @@ The `e2e-a11y` job and N-1 performance runs may be scheduled nightly if they are
 ## 11. Dependencies & cost
 
 - A new package needs **owner approval** in the PR: purpose, licence (it must be free and OSS-compatible) and the alternatives considered.
+- **Pre-approved (D-039)**, so no per-PR approval is needed; the licence is still checked at install: the test tools in TESTING §7, plus MailKit, openapi-typescript, @fontsource/inter, @fontsource/space-grotesk, @fontsource/jetbrains-mono and @material-symbols/svg-400. Microsoft and Angular first-party packages are covered by D-019.
 - Commercial-licence libraries are not allowed (e.g. MediatR and AutoMapper, D-021). Paid services are not allowed (D-023).
 
 ## 12. Escalation — the agent stops and reports when

@@ -133,7 +133,7 @@ Index: unique `TokenHash`. Filtered index on `Email WHERE AcceptedAt IS NULL AND
 | `Id` | int PK | Internal key |
 | `Number` | int | **Display number.** From sequence `ticketing.TicketNumbers` (start 1001, `NO CACHE` to avoid large gaps). Unique. Shown as `#1001`. |
 | `Title` | nvarchar(200) | Required, 5–200 chars after trim |
-| `Description` | nvarchar(max) | Required, 1–20 000 chars. Plain text (Assumption A-1). |
+| `Description` | nvarchar(max) | Required, 1–20 000 chars. Plain text (Assumption AS-1). |
 | `Status` | varchar(30) | `New`\|`Open`\|`InProgress`\|`Waiting`\|`Resolved`\|`Closed` |
 | `WaitingReason` | varchar(30) NULL | `OnRequester`\|`OnThirdParty` |
 | `ClosureReason` | varchar(30) NULL | `Resolved`\|`Duplicate`\|`Withdrawn`\|`AutoClosed` |
@@ -192,13 +192,13 @@ Index: unique `TokenHash`. Filtered index on `Email WHERE AcceptedAt IS NULL AND
 | `AuthorId` | uniqueidentifier NULL | NULL for system-authored comments |
 | `Visibility` | varchar(30) | `Public` \| `Internal`. **Requester queries add `Visibility = 'Public'` in the SQL projection** (V-5, SECURITY §4). |
 | `Source` | varchar(30) | `Staff` \| `Requester` \| `IncidentUpdate` \| `System` (e.g. the duplicate notice, L-7) |
-| `Body` | nvarchar(max) | 1–20 000 chars, plain text (A-1) |
+| `Body` | nvarchar(max) | 1–20 000 chars, plain text (AS-1) |
 | `IncidentUpdateId` | int NULL FK → IncidentUpdates | Set when fanned out from an incident (I-2) |
 | `CreatedAt` | datetime2(3) | |
 
 - `CHECK`: `Source <> 'Requester' OR Visibility = 'Public'`, so a requester can never write an internal note.
 - Index: (`TicketId`, `CreatedAt`) INCLUDE (`Visibility`).
-- **Assumption A-2:** comments are **immutable** in MVP, with no edit or delete. Corrections are new comments. This keeps history trustworthy.
+- **Assumption AS-2:** comments are **immutable** in MVP, with no edit or delete. Corrections are new comments. This keeps history trustworthy.
 
 ### 4.5 `ticketing.TicketEvents` (system events, WORKFLOWS §2)
 
@@ -363,6 +363,6 @@ Published by Ticketing (ticket and incident events) and Identity (account emails
 
 | ID | Assumption |
 |---|---|
-| A-1 | Ticket descriptions and comments are **plain text** in MVP (line breaks preserved, links auto-detected at render). Rich text or Markdown can be added later with a `BodyFormat` column. No schema break. |
-| A-2 | Comments are immutable (no edit or delete) in MVP. |
-| A-3 | No hard delete of tickets, users, teams, organizations, categories or priorities. Deactivated items stay valid on existing tickets but are hidden from pickers. |
+| AS-1 | Ticket descriptions and comments are **plain text** in MVP (line breaks preserved, links auto-detected at render). Rich text or Markdown can be added later with a `BodyFormat` column. No schema break. |
+| AS-2 | Comments are immutable (no edit or delete) in MVP. |
+| AS-3 | No hard delete of tickets, users, teams, organizations, categories or priorities. Deactivated items stay valid on existing tickets but are hidden from pickers. |

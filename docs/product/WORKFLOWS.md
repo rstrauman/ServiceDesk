@@ -17,8 +17,8 @@
 
 | ID | Rule |
 |---|---|
-| L-1 | New → Open on the **first staff action**: assign, public reply, status change, or explicit "Accept". Viewing a ticket does not change its state (reads never mutate). Staff then move freely among Open / In Progress / Waiting. |
-| L-2 | Requester reply while `Waiting (OnRequester)` → Open automatically; the assignee is notified. |
+| L-1 | New → Open on the **first staff write action** of any kind: Accept, assign, public reply, internal note, priority/category/urgency/title edit, transfer, or status change (D-011 refinement, 2026-12-14). Viewing a ticket does not change its state (reads never mutate). Staff then move freely among Open / In Progress / Waiting. |
+| L-2 | Requester reply while `Waiting (OnRequester)` → Open automatically; the assignee is notified by the `RequesterReplied` email (§5, D-038). |
 | L-3 | Requester may reopen a Resolved ticket (button or reply) while it is still Resolved → Open, same assignee. |
 | L-4 | Resolved tickets auto-close after **7 days** (configurable provider setting) with `ClosureReason = AutoClosed` (or `Resolved` if closed manually by staff). |
 | L-5 | Closed is terminal for everyone. Follow-ups are new tickets with a `FollowUpOf` link to the closed ticket. |
@@ -58,5 +58,23 @@ Linking/unlinking a ticket and incident status changes are recorded as system ev
 - ~~Required ticket fields and validation~~ → resolved in `docs/technical/DATABASE.md` §8 (D-024).
 - Routing: a new ticket is owned by its category's default team; staff may override when creating on behalf (D-025).
 - Priority: the default priority is applied at creation; agents adjust it during triage (D-026).
-- Notification triggers per event → step 6 / email design.
-- Attachment limits → step 6 (NFRs).
+- ~~Notification triggers per event~~ → §5 (D-038).
+- ~~Attachment limits~~ → resolved in REQUIREMENTS N-8 (D-017).
+
+## 5. Email notifications (MVP) — Approved (D-038)
+
+MVP email is transactional only (REQUIREMENTS §1.1). There is no in-app notification centre (deferred).
+
+| Event | Recipient | Template | Notes |
+|---|---|---|---|
+| Registration (new email) | User | `VerifyEmail` | Token body nulled after send |
+| Registration (existing email) | Existing account | `AccountAlreadyExists` | Enumeration-safe (SECURITY §2.2) |
+| Password reset requested | User (if the account exists) | `PasswordReset` | The response is always 202 |
+| Invitation sent / resent | Invitee | `Invitation` | |
+| Public staff comment (incl. the duplicate notice and incident update fan-out) | Requester | `AgentReplied` | One email per comment |
+| Ticket resolved | Requester | `TicketResolved` | Contains the resolution comment. **Replaces** `AgentReplied` for that comment. |
+| Requester comment on an **assigned** ticket | Assignee | `RequesterReplied` | Covers L-2 and reopen-by-reply (L-3). Unassigned tickets rely on the team queue. |
+| Internal notes, assignment, transfer, priority change, auto-close, withdraw | — | none | Not in MVP |
+
+Emails never contain internal notes or staff-only data.
+

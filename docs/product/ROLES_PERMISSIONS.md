@@ -28,7 +28,7 @@
 | V-4 | Administrator role grants no ticket visibility (D-008). |
 | V-5 | Internal notes are visible only to staff who can see the ticket under V-2/V-3. Never to requesters. |
 | V-6 | **Staff-as-requester:** when a staff user views a ticket where they are the requester and they would not otherwise see it under V-2/V-3, they get the requester view (no internal notes). |
-| V-7 | Incidents are visible to all users holding Agent or Team Lead. *(Assumption — confirm in step 4.)* |
+| V-7 | Incidents are visible to all users holding Agent or Team Lead (confirmed by D-012, I-5). |
 
 ## 3. Permissions matrix
 
@@ -66,4 +66,4 @@ Requesters do not set priority. They choose a category and may indicate **urgenc
 - Ticket queries are filtered by visibility rules at the data-access level, never post-filtered in the client.
 - A ticket the caller cannot see returns **404**, not 403, to avoid revealing that it exists.
 - Internal notes are excluded at the query/projection level for requester views — never fetched and then hidden.
-- Every rule in §2–§3 must have automated authorization tests (see `docs/technical/TESTING.md`, TBD).
+- Every rule in §2–§3 must have automated authorization tests (see `docs/technical/TESTING.md`).

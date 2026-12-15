@@ -25,7 +25,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-018 | Accepted gaps: GDPR erasure, attachment malware scanning | Deferred | 2026-12-14 |
 | D-019 | Technology version set (.NET 10 LTS, Angular 22, Node 26, SQL Server 2025) | Approved | 2026-12-13 |
 | D-020 | Local dev database: SQL Server 2025 Express (amended from LocalDB); FTS-enabled container in CI | Approved (amended) | 2026-12-13 |
-| D-021 | Modular monolith structure: module projects, DbContext + schema per module, Minimal APIs | Proposed | 2026-12-13 |
+| D-021 | Modular monolith structure: module projects, DbContext + schema per module, Minimal APIs | Approved (amended) | 2026-12-13 |
 | D-022 | Hosting & runtime: same-origin SPA, in-process jobs, outbox, file storage abstraction, SameSite=Strict, CSP | Approved | 2026-12-13 |
 | D-023 | Deployment target deferred; zero-cost constraint on all infrastructure | Deferred | 2026-12-13 |
 | D-024 | Database design (DATABASE.md) | Approved | 2026-12-13 |
@@ -41,6 +41,9 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-034 | Git workflow: short-lived branch + PR per story; protected `main` | Approved | 2026-12-14 |
 | D-035 | AI workflow, agent roster, GitHub templates (AI_WORKFLOW.md, `.claude/agents/`, `.github/`) | Approved | 2026-12-14 |
 | D-036 | MVP backlog draft (BACKLOG.md, 64 items in 5 milestones) | Approved | 2026-12-14 |
+| D-037 | Testing strategy (TESTING.md) | Approved | 2026-12-14 |
+| D-038 | Email notification matrix incl. staff `RequesterReplied` email | Approved | 2026-12-14 |
+| D-039 | Pre-approved dependency short-list | Approved | 2026-12-14 |
 
 ---
 
@@ -144,6 +147,8 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 
 **Refinement (2026-12-14):** L-1 was approved as "first staff view or assignment moves New → Open". Recorded as "first staff *action*" — a read must never mutate state (REST/HTTP GET semantics). Raised with the Product Owner.
 
+**Refinement 2 (2026-12-14, readiness audit R-2, Approved):** L-1 now reads "the first staff **write** action of any kind" (Accept, assign, public reply, internal note, field edit, transfer, status change). This matches API_CONTRACTS §5.2. Reasoning: triage is acceptance, and one rule is simpler to implement and test.
+
 ## D-012 — Incident rules
 
 **Status:** Approved (2026-12-14)
@@ -234,6 +239,11 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 - *Change:* Categories and Priorities move from Configuration into **Ticketing**. Configuration keeps provider settings and branding only.
 - *Impact:* none on other decisions. Admin endpoints for categories and priorities live in the Ticketing module.
 
+**Amendment 2 (2026-12-14, readiness audit R-1, Approved):**
+- *Reason:* ARCHITECTURE placed the user profile in Directory, while the approved DATABASE §2 keeps `DisplayName`, `Kind` and `OrganizationId` in `identity.Users`.
+- *Change:* **Identity owns the user record and profile**, and exposes batch name lookup, org-of-user and requester search. Directory owns organizations, teams and memberships.
+- *Impact:* ARCHITECTURE §2.2 and issues #11, #17 and #25 updated. No schema change.
+
 ## D-022 — Hosting & runtime
 
 **Status:** Approved (2026-12-13)
@@ -265,7 +275,7 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 
 **Decision:** `docs/technical/DATABASE.md`. Conventions, per-module tables, CHECK constraints mirroring the lifecycle invariants, indexes for N-2, outbox and email queue, required ticket fields (resolves WORKFLOWS §4 item 1), and Phase 1.1 SLA hooks.
 
-**Resolved with it:** Q-004 (D-020 amended), Q-005 (D-021 amended), Q-006 (D-025), Q-007 (D-026). Assumptions A-1 – A-3 (plain-text bodies, immutable comments, no hard deletes) stand unless the owner overrides them.
+**Resolved with it:** Q-004 (D-020 amended), Q-005 (D-021 amended), Q-006 (D-025), Q-007 (D-026). Assumptions AS-1 – AS-3 (plain-text bodies, immutable comments, no hard deletes) stand unless the owner overrides them.
 
 ## D-025 — Ticket routing
 
@@ -295,7 +305,7 @@ Full matrix: `docs/product/ROLES_PERMISSIONS.md`.
 - C-5: unversioned `/api`
 - C-6: offset pagination
 
-It also covers RFC 9457 error codes, enumeration-safe auth endpoints, and assumptions A-4 – A-6.
+It also covers RFC 9457 error codes, enumeration-safe auth endpoints, and assumptions AS-4 – AS-6.
 
 ## D-028 — UI preferences
 
@@ -318,7 +328,7 @@ It also covers RFC 9457 error codes, enumeration-safe auth endpoints, and assump
 - state patterns, including 409 handling
 - responsive breakpoints
 - keyboard and focus rules
-- assumptions A-7 – A-9
+- assumptions AS-7 – AS-9
 
 ## D-030 — Design system
 
@@ -385,3 +395,36 @@ It also covers RFC 9457 error codes, enumeration-safe auth endpoints, and assump
 **Status:** Approved (2026-12-14)
 
 **Decision:** `docs/BACKLOG.md`. It has 64 S/M items in five milestones (M1 Foundation → M5 Dashboards & hardening), with spec references and dependencies. Full acceptance criteria are written at refinement to Ready. Once approved and GitHub access works, the items become GitHub Issues on a Project board (D-033).
+
+## D-037 — Testing strategy
+
+**Status:** Approved (2026-12-14) — readiness audit item 3.
+
+**Decision:** `docs/technical/TESTING.md`:
+- domain unit tests, architecture tests, and API integration tests through HTTP against **real SQL Server** (Express locally, an FTS container in CI; Respawn reset)
+- an authorization matrix suite
+- Vitest for the frontend, and Playwright + axe for E2E
+- k6 for nightly performance runs
+- rule-ID test names, and mandatory negative cases
+- no coverage percentage gate
+
+## D-038 — Email notification matrix
+
+**Status:** Approved (2026-12-14) — readiness audit R-3.
+
+**Decision:** The MVP email matrix in WORKFLOWS §5. It adds one staff email, `RequesterReplied`, to the assignee when a requester comments on an assigned ticket. That fulfils L-2's "assignee is notified". `TicketResolved` replaces `AgentReplied` for the resolution comment.
+
+**Alternative rejected:** queue highlight only.
+
+## D-039 — Pre-approved dependency short-list
+
+**Status:** Approved (2026-12-14) — readiness audit R-4.
+
+**Decision:** These packages may be added without per-PR approval. The licence is still verified at install.
+- the test tools in TESTING §7
+- MailKit, openapi-typescript
+- @fontsource/inter, /space-grotesk, /jetbrains-mono
+- @material-symbols/svg-400
+
+All other packages follow AI_WORKFLOW §11.
+

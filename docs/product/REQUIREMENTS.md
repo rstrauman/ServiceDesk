@@ -10,8 +10,8 @@ Status legend: **Approved** · **Draft** · **TBD**. Decisions referenced by ID 
 |---|---|
 | Ticket management | Create, auto-numbered IDs, view, edit, assign (agent + team), categorize, prioritize, status tracking, search/filter, history, ownership transfer |
 | Communication | Public comments, private internal notes, system-generated events — strictly separated; requesters never see internal notes |
-| Attachments | Files/screenshots on tickets and comments; size limit and file-type allowlist (values TBD in §NFR) |
-| Email notifications (lite) | Transactional only: account/password emails, "agent replied", "ticket resolved". Dev uses a local mail catcher (Mailpit) |
+| Attachments | Files/screenshots on tickets and comments; size limit and file-type allowlist (values in N-8) |
+| Email notifications (lite) | Transactional only: account/password emails, "agent replied", "ticket resolved", and to staff "requester replied" (assignee only). Full matrix: WORKFLOWS §5 (D-038). Dev uses a local mail catcher (Mailpit) |
 | Incidents (core) | Create master incident, link/unlink tickets, post updates propagated to linked tickets, resolve; linked tickets keep their own lifecycle |
 | Duplicates | "Mark as duplicate of #N" — closes the ticket with a link to the original |
 | Auto-close | Resolved tickets close automatically after a configurable N days |

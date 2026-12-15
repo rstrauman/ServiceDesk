@@ -88,12 +88,12 @@ The **API** column refers to the sections of `API_CONTRACTS.md`.
 |---|---|---|---|---|
 | W-1 | `/workspace` | Agent dashboard | §7 agent | Stat tiles: my open by status, unassigned in my teams, urgent. "Recently updated" list. Team Leads also get a team switcher linking to W-2. |
 | W-2 | `/workspace/teams/:teamId/dashboard` | Team dashboard (Team Lead) | §7 team | Workload per agent (bar list), status breakdown, unassigned, urgent, open incidents touching the team |
-| W-3 | `/workspace/queues/:queue` | **Queue (split view)** | §5.1 list | `:queue` = `mine` \| `unassigned` \| `team-{id}` \| `urgent` \| `all`. **Filter bar:** status, priority, category, assignee, requester, organization, created range, text. Sort menu. Dense table: number, title, requester, status, priority, assignee, last activity. Urgent rows get an accent stripe (L-10). Pagination (25/50/100). Refreshes on window focus and every 60 s while visible (Assumption A-7). |
+| W-3 | `/workspace/queues/:queue` | **Queue (split view)** | §5.1 list | `:queue` = `mine` \| `unassigned` \| `team-{id}` \| `urgent` \| `all`. **Filter bar:** status, priority, category, assignee, requester, organization, created range, text. Sort menu. Dense table: number, title, requester, status, priority, assignee, last activity. Urgent rows get an accent stripe (L-10). Pagination (25/50/100). Refreshes on window focus and every 60 s while visible (Assumption AS-7). |
 | W-4 | `/workspace/queues/:queue/tickets/:number` | **Ticket detail** (right pane at ≥ 1024 px, full page below) | §5.1 detail, timeline; §5.2 all commands; §5.3 | See §4 below |
 | W-5 | `/workspace/tickets/:number` | Ticket detail (standalone) | Same as W-4 | Target of search jumps and email links. The same component as W-4, without the queue. |
 | W-6 | `/workspace/tickets/new` | New ticket | §5.2 create, §8 lookups | **Requester picker** (default: me), category, team (pre-filled from the category, D-025, changeable), priority (default, D-026), optional assignee from the team, title, description, attachments |
 | W-7 | `/workspace/incidents` | Incidents | §6 list | Status filter. "New incident". Active incidents first. |
-| W-8 | `/workspace/incidents/:number` | Incident detail | §6 detail, tickets, updates, links, resolve | Header with status stepper (Investigating → Identified → Monitoring → Resolved). Description (staff-only). **Updates feed.** "Post update" composer with a **"Visible to N requesters"** warning (I-2). Linked tickets table plus "N linked tickets you can't see". "Link tickets" dialog. **Resolve** (Team Lead only; hidden for Agents) dialog with the required message and "Also resolve linked tickets" checked by default (I-3). |
+| W-8 | `/workspace/incidents/:number` | Incident detail | §6 detail, tickets, updates, links, resolve | Header with status stepper (Investigating → Identified → Monitoring → Resolved). Description (staff-only). The create and edit form notes **"Title is visible to affected requesters"** (incident banner, I-1; readiness audit). **Updates feed.** "Post update" composer with a **"Visible to N requesters"** warning (I-2). Linked tickets table plus "N linked tickets you can't see". "Link tickets" dialog. **Resolve** (Team Lead only; hidden for Agents) dialog with the required message and "Also resolve linked tickets" checked by default (I-3). |
 | W-9 | `/workspace/my-requests` (+ `/:number`) | My requests (V-6) | §4 (`/api/my`) | The portal screens R-2/R-4, rendered inside the workspace shell |
 | W-10 | `/workspace/account` | Account | Same as R-5 | |
 
@@ -136,7 +136,7 @@ The **API** column refers to the sections of `API_CONTRACTS.md`.
 └──────────────────────────────────────────────────────────────┴───────────────────────┘
 ```
 
-- **Header:** ticket number (display font), title (editable inline for staff, A-4), status menu showing only **allowed** transitions (WORKFLOWS §2). The menu opens dialogs where a transition needs extra data:
+- **Header:** ticket number (display font), title (editable inline for staff, AS-4), status menu showing only **allowed** transitions (WORKFLOWS §2). The menu opens dialogs where a transition needs extra data:
   - Waiting: a reason
   - Resolve: a required public comment
   - In Progress without an assignee: prompts "Assign to me and start?"
@@ -164,14 +164,14 @@ The **API** column refers to the sections of `API_CONTRACTS.md`.
 | Forbidden (`403`) | Inline message on the action. The UI should already hide the action, so this is a fallback. |
 | **Conflict (`409 concurrency-conflict`)** | A banner at the top of the ticket: "This ticket was updated by someone else." The **Reload** button keeps the composer draft and re-applies nothing automatically. |
 | Invalid transition (`409 invalid-transition`) | An error snackbar with the server's `detail`, then a refresh of the ticket |
-| Session expired (`401`) | Redirect to `/login?returnUrl=…` with the notice "Your session expired". The draft is lost (Assumption A-8). |
+| Session expired (`401`) | Redirect to `/login?returnUrl=…` with the notice "Your session expired". The draft is lost (Assumption AS-8). |
 | Rate limited (`429`) | A message with a countdown from `Retry-After` |
 | Server / network error | A retry banner showing the `traceId` ("Reference: …") for support |
-| Success | A snackbar (polite live region), e.g. "Reply sent". Undo is not offered (comments are immutable, A-2). |
+| Success | A snackbar (polite live region), e.g. "Reply sent". Undo is not offered (comments are immutable, AS-2). |
 
 **Freshness:**
 - There is no real-time push in MVP (SignalR is deferred).
-- Lists refresh on window focus and every 60 s while visible (A-7).
+- Lists refresh on window focus and every 60 s while visible (AS-7).
 - Detail views refetch on focus and after each command. A refetch never touches the composer draft.
 
 ## 6. Responsive rules (N-7)
@@ -212,8 +212,10 @@ The **API** column refers to the sections of `API_CONTRACTS.md`.
 
 ## 8. Assumptions
 
+Assumption IDs use the `AS-` prefix (shared numbering across DATABASE, API_CONTRACTS and SCREENS) so they don't collide with admin screen IDs A-1 – A-9.
+
 | ID | Assumption |
 |---|---|
-| A-7 | Queues and dashboards poll every 60 s only while the tab is visible. Detail views refetch on focus. This is light enough for free-tier hosting (D-023). |
-| A-8 | Composer drafts are kept in memory only, never in browser storage, so internal-note text never persists on a shared machine. A drafts feature is post-MVP. |
-| A-9 | Requesters see the assignee's **display name** on public comments, but not the internal team structure. |
+| AS-7 | Queues and dashboards poll every 60 s only while the tab is visible. Detail views refetch on focus. This is light enough for free-tier hosting (D-023). |
+| AS-8 | Composer drafts are kept in memory only, never in browser storage, so internal-note text never persists on a shared machine. A drafts feature is post-MVP. |
+| AS-9 | Requesters see the assignee's **display name** on public comments, but not the internal team structure. |

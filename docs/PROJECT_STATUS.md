@@ -1,7 +1,7 @@
 # Project Status
 
 **Last updated:** 2026-12-13
-**Phase:** 3 — Planning; steps 1–9 complete, step 10 (readiness audit) next (development NOT authorized)
+**Phase:** 3 — Planning complete; readiness audit passed; **awaiting owner authorization** (development NOT authorized)
 **Sprint:** n/a
 
 ## Planning roadmap
@@ -15,7 +15,7 @@
 7. ~~Technical design: versions → architecture → database → API contracts~~ ✅ (D-019 – D-027)
 8. ~~UI/UX: navigation, screens, design system~~ ✅ (D-028 – D-030, mockup approved)
 9. ~~AI workflow, agent definitions, GitHub templates, backlog~~ ✅ (D-031 – D-036; GitHub repo, issues and board set up)
-10. **Readiness audit → request development authorization** ← next
+10. ~~Readiness audit~~ ✅ `docs/process/READINESS_AUDIT.md` (2026-12-14) → **awaiting explicit development authorization** ← next
 
 ## Completed
 
@@ -32,8 +32,21 @@
 
 1. ✅ `docs/design/SCREENS.md` (D-029) — navigation per area (portal / workspace / admin), screen inventory mapped to API_CONTRACTS endpoints, states (loading, empty, error, conflict 409), responsive rules (N-7).
 2. ✅ `docs/design/DESIGN_SYSTEM.md` (D-030) — tokens (incl. branding primary color), Angular Material theming, components, accessibility patterns (N-6, WCAG 2.2 AA).
-3. Carried in: ticket text is plain text (A-1); immutable comments and description (A-2, A-4).
+3. Carried in: ticket text is plain text (AS-1); immutable comments and description (AS-2, AS-4).
 4. ✅ Private clickable mockup (D-028): https://claude.ai/artifact/Pih2NNW9vBXJAiyVpDCk3H. Covers the agent workspace split view (light/dark), the portal home and a ticket on a phone, and admin branding with the contrast gate. **Approved by owner 2026-12-13.**
+
+## Step 10 — readiness audit (2026-12-14)
+
+- Verdict: **Ready**. See `docs/process/READINESS_AUDIT.md`.
+- Fixed during the audit: D-021 index status, stale V-7, TBD references, and the assumption/admin-screen ID clash (assumptions are now **AS-1 – AS-9**).
+- Decided: R-1 Identity owns the user profile (D-021 amendment 2). R-2 any staff write accepts a New ticket (D-011 refinement 2). R-3 staff `RequesterReplied` email plus notification matrix (D-038, WORKFLOWS §5). R-4 TESTING.md (D-037) and the dependency short-list (D-039).
+- GitHub issues #11, #17, #25, #38 and #53 updated to match.
+- **On authorization:**
+  1. Log the decision.
+  2. Set the CLAUDE.md phase.
+  3. Enable "Enforce for admins" on `main`.
+  4. Refine B-001 – B-003 to Ready.
+  5. Start Sprint 1 (M1).
 
 ## Step 9 — completed 2026-12-14
 

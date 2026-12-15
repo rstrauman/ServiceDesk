@@ -35,7 +35,7 @@ Never silently change an approved decision. Proposed changes: reason → impact 
 |---|---|---|
 | `docs/PROJECT_STATUS.md` | Current phase, progress, open questions | Active |
 | `docs/DECISIONS.md` | Decision log (Proposed / Approved / Deferred / Rejected) | Active |
-| `docs/ROADMAP.md` | Phases, milestones, MVP vs. later | Planned (not yet written) |
+| `docs/ROADMAP.md` | Superseded: milestones live in `BACKLOG.md` / GitHub milestones, progress in `PROJECT_STATUS.md` | Not used |
 | `docs/product/REQUIREMENTS.md` | Scope, functional & non-functional requirements | Approved |
 | `docs/product/ROLES_PERMISSIONS.md` | Permissions matrix, visibility rules | Approved |
 | `docs/product/WORKFLOWS.md` | Ticket lifecycle, incidents, business rules | Approved |
@@ -43,7 +43,8 @@ Never silently change an approved decision. Proposed changes: reason → impact 
 | `docs/technical/DATABASE.md` | Entities, relationships, indexes, retention | Approved |
 | `docs/technical/API_CONTRACTS.md` | REST conventions, endpoints, error format | Approved |
 | `docs/technical/SECURITY.md` | AuthN/AuthZ, data protection, audit | Approved |
-| `docs/technical/TESTING.md` | Test strategy and standards | Planned |
+| `docs/technical/TESTING.md` | Test strategy and standards | Approved |
+| `docs/process/READINESS_AUDIT.md` | Step 10 readiness audit | Complete |
 | `docs/design/DESIGN_SYSTEM.md` | Tokens, components, patterns | Approved |
 | `docs/design/SCREENS.md` | Navigation, screens, states, responsive rules | Approved |
 | `docs/process/AI_WORKFLOW.md` | Delegation, branches, reviews, agent reports | Approved |

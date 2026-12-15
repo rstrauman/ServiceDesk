@@ -77,8 +77,8 @@ There is one deployable: a single ASP.NET Core host that serves the API and the 
 
 | Module | Schema | Owns | Main contracts it exposes |
 |---|---|---|---|
-| **Identity** | `identity` | ASP.NET Core Identity users, roles, sessions, invitations, email verification, auth audit log (SECURITY §3) | Current user, roles, user lookup |
-| **Directory** | `directory` | Organizations (Internal/External), support teams, team membership, team leads, user profile (display name, org) | Batch name lookup; team IDs for a user; org of a user |
+| **Identity** | `identity` | ASP.NET Core Identity users **including profile** (display name, kind, organization ID), roles, sessions, invitations, email verification, auth audit log (SECURITY §3) | Current user, roles, batch name lookup, org of a user, requester search |
+| **Directory** | `directory` | Organizations (Internal/External), support teams, team membership, team leads | Team IDs for a user (member/lead), team and organization lookups |
 | **Ticketing** | `ticketing` | Categories (with default team, D-025), priorities (D-026), tickets, comments/internal notes, system events, attachments metadata, incidents and links, duplicates, auto-close, ticket-centric dashboard queries | Ticket integration events (§3.3) |
 | **Configuration** | `config` | Provider settings and branding, auto-close period (categories and priorities moved to Ticketing, D-021 amendment) | Provider settings |
 | **Notifications** | `notifications` | Outbound email queue, templates, delivery attempts | None. It only consumes events. |

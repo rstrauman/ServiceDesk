@@ -46,13 +46,13 @@ These five milestones map onto the targeted 5–7 sprints (D-006). M3 is the lar
 
 | ID | Item | Size | Labels | Specs | Depends |
 |---|---|---|---|---|---|
-| B-011 | Identity schema: Identity tables with `Guid` keys, user extensions, invitations, auth audit log, migrations | M | mod:identity, sec | DB §2 | B-001 |
+| B-011 | Identity schema: Identity tables with `Guid` keys, user profile extensions, invitations, auth audit log, migrations, Identity contracts (batch name lookup, org of a user) | M | mod:identity, sec | DB §2 | B-001 |
 | B-012 | Sign in/out and `/api/auth/me`: cookie session, lockout, generic failure, XSRF reissue, audit events, P-1 sign-in screen, route guards and `returnUrl` | M | mod:identity, mod:web, sec, ui | API §2; SECURITY §1–§3; SCREENS §1, P-1 | B-005, B-011, B-009 |
 | B-013 | Email queue and SMTP sender (MailKit), Mailpit for dev, retries, body-retention job | M | mod:notifications | DB §6; ARCH §3.2 | B-006 |
 | B-014 | Consumer registration and email verification (enumeration-safe, "already exists" email), P-2 – P-4 | M | mod:identity, sec, ui | API §2; SECURITY §2.1; SCREENS P-2 – P-4 | B-012, B-013 |
 | B-015 | Forgot and reset password (1-h single-use token, other sessions invalidated), P-5 | S | mod:identity, sec, ui | API §2; SECURITY §2.2 | B-012, B-013 |
 | B-016 | Change password (R-5 / W-10 account page, theme preference) | S | mod:identity, ui | API §2; SCREENS R-5 | B-012 |
-| B-017 | Directory schema: organizations, teams, memberships, migrations, Directory contracts (team IDs for a user, batch name lookup) | M | mod:directory | DB §3; ARCH §2.2 | B-001 |
+| B-017 | Directory schema: organizations, teams, memberships, migrations, Directory contracts (team IDs for a user; team and organization lookups) | M | mod:directory | DB §3; ARCH §2.2 | B-001 |
 | B-018 | Admin: organizations (API + A-4) | S | mod:directory, ui | API §9; SCREENS A-4 | B-017, B-012 |
 | B-019 | Admin: teams and members, lead toggle, deactivate guard (API + A-5) | M | mod:directory, ui | API §9; SCREENS A-5 | B-017, B-012 |
 | B-020 | Admin: invitations (create, list, resend, revoke, with email) and P-6 accept-invite page | M | mod:identity, sec, ui | API §2, §9; SECURITY §2.1; SCREENS A-3, P-6 | B-013, B-018 |
@@ -78,7 +78,7 @@ These five milestones map onto the targeted 5–7 sprints (D-006). M3 is the lar
 | B-035 | Accept and assign/unassign (L-1, L-8, matrix rules) | S | mod:ticketing | API §5.2; WORKFLOWS L-1, L-8 | B-033 |
 | B-036 | Status changes, resolve, reopen and close (staff), with the allowed-transition menu | M | mod:ticketing, ui | WORKFLOWS §1 – §2; API §5.2 | B-035 |
 | B-037 | Transfer to another team with required reason (L-9) | S | mod:ticketing, ui | WORKFLOWS L-9; API §5.2 | B-035 |
-| B-038 | Edit title, category, priority and urgency (A-4) | S | mod:ticketing, ui | API §5.2 (PATCH) | B-033 |
+| B-038 | Edit title, category, priority and urgency (AS-4) | S | mod:ticketing, ui | API §5.2 (PATCH) | B-033 |
 | B-039 | Mark as duplicate (L-7) with ticket search dialog | S | mod:ticketing, ui | WORKFLOWS L-7; API §5.2 | B-036 |
 | B-040 | Staff create ticket on behalf (W-6) | S | mod:ticketing, ui | API §5.2; SCREENS W-6 | B-025, B-029 |
 | B-041 | Follow-up tickets from Closed (L-5), staff and requester entry points | S | mod:ticketing | WORKFLOWS L-5 | B-029, B-036 |
@@ -98,7 +98,7 @@ These five milestones map onto the targeted 5–7 sprints (D-006). M3 is the lar
 | B-050 | Post incident update with public fan-out to linked non-Closed tickets (I-2), with a requester-visible warning | M | mod:ticketing, ui | WORKFLOWS I-2; API §6 | B-049, B-034 |
 | B-051 | Resolve incident (Team Lead) with bulk-resolve, in one transaction (I-3) | S | mod:ticketing, sec | WORKFLOWS I-3; DB §4.7 | B-050, B-036 |
 | B-052 | Account emails: verification, reset, invite, "account already exists" (templates; live-token bodies nulled after send) | S | mod:notifications, sec | DB §6; SECURITY §2 | B-013 |
-| B-053 | Ticket emails: "agent replied", "ticket resolved", incident update fan-out (idempotent handlers) | S | mod:notifications | REQ §1.1; ARCH §3.3 | B-047, B-013 |
+| B-053 | Ticket emails: "agent replied", "ticket resolved", incident update fan-out, and staff "requester replied" to the assignee (idempotent handlers; matrix WORKFLOWS §5) | S | mod:notifications | REQ §1.1; WORKFLOWS §5; ARCH §3.3 | B-047, B-013 |
 | B-054 | Email-link E2E checks under `SameSite=Strict` (verify, reset, invite, view ticket) | S | mod:web, sec | SECURITY §1; ARCH §3.6 | B-052, B-053 |
 
 ## M5 — Dashboards & hardening

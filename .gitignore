@@ -33,3 +33,6 @@ secrets.json
 
 # Agent worktrees (local only)
 .claude/worktrees/
+
+# SPA build output copied into the Host (ARCHITECTURE §3.1)
+src/ServiceDesk.Host/wwwroot/

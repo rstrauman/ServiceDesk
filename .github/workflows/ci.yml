@@ -1,0 +1,252 @@
+# CI for every pull request and for main (AI_WORKFLOW §8, B-003).
+# The job names are the required status checks on main (AI_WORKFLOW §10): rename them only together
+# with the branch protection rule.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One run per ref. A new push to a PR cancels the superseded run; runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  TEST_RESULTS: ${{ github.workspace }}/TestResults
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ github.job }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-${{ github.job }}-
+
+      - name: Restore
+        run: dotnet restore ServiceDesk.slnx
+
+      - name: Build (warnings are errors, Directory.Build.props)
+        run: dotnet build ServiceDesk.slnx --no-restore
+
+      - name: Verify formatting
+        run: dotnet format ServiceDesk.slnx --verify-no-changes --no-restore
+
+      - name: Unit and architecture tests
+        run: |
+          status=0
+          # Module test projects (tests/ServiceDesk.<Module>.Tests) plus the architecture tests.
+          # The integration tests need SQL Server and run in backend-integration.
+          for project in tests/ServiceDesk.*.Tests tests/ServiceDesk.ArchitectureTests; do
+            echo "::group::$project"
+            dotnet test --project "$project" --no-build \
+              --report-xunit-trx --results-directory "$TEST_RESULTS/backend" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-backend
+          path: ${{ env.TEST_RESULTS }}/backend
+          if-no-files-found: warn
+          retention-days: 14
+
+  backend-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # SQL Server 2025 + Full-Text Search (D-020, TESTING §3). Built and started first so the
+      # server boots while .NET restores and builds.
+      - name: Build SQL Server 2025 + FTS image
+        run: docker build --pull --tag servicedesk-mssql-fts:ci .github/docker/mssql-fts
+
+      - name: Generate a per-run sa password
+        run: |
+          # Prefix guarantees SQL Server's complexity policy (upper, lower, digit, symbol).
+          sa_password="Sd1!$(openssl rand -hex 24)"
+          echo "::add-mask::$sa_password"
+          {
+            echo "MSSQL_SA_PASSWORD=$sa_password"
+            echo "SERVICEDESK_TEST_SQL=Server=localhost,1433;Database=master;User ID=sa;Password=$sa_password;Encrypt=True;TrustServerCertificate=True"
+          } >> "$GITHUB_ENV"
+
+      - name: Start SQL Server
+        run: |
+          docker run --detach --name mssql \
+            --env ACCEPT_EULA=Y --env MSSQL_PID=Developer --env MSSQL_SA_PASSWORD \
+            --publish 1433:1433 servicedesk-mssql-fts:ci
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ github.job }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-${{ github.job }}-
+
+      - name: Build integration tests
+        run: dotnet build tests/ServiceDesk.IntegrationTests
+
+      - name: Wait for SQL Server
+        run: |
+          deadline=$((SECONDS + 120))
+          until SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" docker exec --env SQLCMDPASSWORD mssql \
+              /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -l 5 -Q "SELECT 1" > /dev/null 2>&1; do
+            if [ "$(docker inspect --format '{{.State.Running}}' mssql)" != "true" ]; then
+              echo "::error::The SQL Server container exited."
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::SQL Server did not accept connections within 120 seconds."
+              exit 1
+            fi
+            sleep 2
+          done
+          echo "SQL Server is accepting connections."
+
+      - name: Integration tests
+        run: |
+          dotnet test --project tests/ServiceDesk.IntegrationTests --no-build \
+            --report-xunit-trx --results-directory "$TEST_RESULTS/integration"
+
+      - name: SQL Server logs
+        if: failure()
+        run: docker logs mssql || true
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-integration
+          path: ${{ env.TEST_RESULTS }}/integration
+          if-no-files-found: warn
+          retention-days: 14
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: src/web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: src/web/.nvmrc
+          cache: npm
+          cache-dependency-path: src/web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit and component tests
+        run: npm test
+
+      - name: Production build (bundle budgets, N-3)
+        run: npm run build
+
+      # check:api needs a fresh OpenAPI export: building the Host writes src/web/openapi.json.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ github.job }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-${{ github.job }}-
+
+      - name: Export the OpenAPI document
+        working-directory: .
+        run: dotnet build src/ServiceDesk.Host
+
+      - name: Generated API client is up to date
+        run: npm run check:api
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ github.job }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-${{ github.job }}-
+
+      - name: Restore
+        run: dotnet restore ServiceDesk.slnx
+
+      # `dotnet list package --vulnerable` exits 0 even when it finds vulnerabilities, so the JSON
+      # report is parsed and the step fails on any High or Critical advisory.
+      - name: NuGet vulnerabilities (fail on High or Critical)
+        run: |
+          set -euo pipefail
+          dotnet list ServiceDesk.slnx package --vulnerable --include-transitive --format json > "$RUNNER_TEMP/nuget-vulnerable.json"
+          if jq -e '[.problems[]? | select(.level == "error")] | length > 0' "$RUNNER_TEMP/nuget-vulnerable.json" > /dev/null; then
+            jq '.problems' "$RUNNER_TEMP/nuget-vulnerable.json"
+            echo "::error::dotnet list package reported errors."
+            exit 1
+          fi
+          findings="$(jq -r '
+            [ .projects[] | .path as $project | .frameworks[]? | .framework as $framework
+              | ((.topLevelPackages // []) + (.transitivePackages // []))[] | . as $package
+              | .vulnerabilities[]? | select(.severity == "High" or .severity == "Critical")
+              | "\($project) [\($framework)] \($package.id) \($package.resolvedVersion): \(.severity) \(.advisoryurl)"
+            ] | unique | .[]' "$RUNNER_TEMP/nuget-vulnerable.json")"
+          if [ -n "$findings" ]; then
+            echo "$findings"
+            echo "::error::High or Critical NuGet vulnerabilities found."
+            exit 1
+          fi
+          echo "No High or Critical NuGet vulnerabilities."
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: src/web/.nvmrc
+          package-manager-cache: false
+
+      # Reads package-lock.json; no install needed.
+      - name: npm audit (fail on High or Critical)
+        working-directory: src/web
+        run: npm audit --omit=dev --audit-level=high

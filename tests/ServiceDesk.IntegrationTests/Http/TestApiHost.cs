@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ServiceDesk.Host.Http;
@@ -50,23 +51,40 @@ internal sealed class TestApiHost : IAsyncDisposable
 
     private readonly WebApplication _app;
 
-    private TestApiHost(WebApplication app, CapturingLoggerProvider logs, HttpClient client)
+    private TestApiHost(WebApplication app, CapturingLoggerProvider logs, HttpClient client, HttpClient rawClient)
     {
         _app = app;
         Logs = logs;
         Client = client;
+        RawClient = rawClient;
     }
 
+    /// <summary>Sends unsafe requests with a valid XSRF token, as the SPA does.</summary>
     public HttpClient Client { get; }
+
+    /// <summary>Sends exactly what the test builds: no XSRF token unless the test adds one.</summary>
+    public HttpClient RawClient { get; }
+
+    public IServiceProvider Services => _app.Services;
 
     public CapturingLoggerProvider Logs { get; }
 
     /// <param name="kestrel">Listen on a real loopback socket (Kestrel) instead of the in-memory TestServer.</param>
     /// <param name="removeServerBodyCap">Lift Kestrel's server-wide 1 MB cap so only the per-request limit applies.</param>
     /// <param name="mapExtra">Maps extra test endpoints under <c>/api/test</c>.</param>
-    public static async Task<TestApiHost> StartAsync(bool kestrel = false, bool removeServerBodyCap = false, Action<RouteGroupBuilder>? mapExtra = null)
+    /// <param name="configuration">Extra configuration values.</param>
+    public static async Task<TestApiHost> StartAsync(
+        bool kestrel = false,
+        bool removeServerBodyCap = false,
+        Action<RouteGroupBuilder>? mapExtra = null,
+        IReadOnlyDictionary<string, string?>? configuration = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        if (configuration is not null)
+        {
+            builder.Configuration.AddInMemoryCollection(configuration);
+        }
+
         if (kestrel)
         {
             builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -143,8 +161,18 @@ internal sealed class TestApiHost : IAsyncDisposable
         mapExtra?.Invoke(api);
 
         await app.StartAsync();
-        var client = kestrel ? new HttpClient { BaseAddress = new Uri(app.Urls.First()) } : app.GetTestClient();
-        return new TestApiHost(app, logs, client);
+        if (kestrel)
+        {
+            var address = new Uri(app.Urls.First());
+            return new TestApiHost(
+                app,
+                logs,
+                new HttpClient(new XsrfHandler(new HttpClientHandler { UseCookies = false })) { BaseAddress = address },
+                new HttpClient { BaseAddress = address });
+        }
+
+        var server = app.GetTestServer();
+        return new TestApiHost(app, logs, new HttpClient(new XsrfHandler(server.CreateHandler())) { BaseAddress = server.BaseAddress }, app.GetTestClient());
     }
 
     private static async Task<Ok<BodyLength>> ReadBodyAsync(HttpRequest request, CancellationToken ct)
@@ -163,6 +191,7 @@ internal sealed class TestApiHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         Client.Dispose();
+        RawClient.Dispose();
         await _app.DisposeAsync();
     }
 }

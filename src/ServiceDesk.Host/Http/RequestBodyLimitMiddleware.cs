@@ -16,7 +16,7 @@ internal sealed class RequestBodyLimitMiddleware(RequestDelegate next, ILogger<R
     private static readonly Action<ILogger, Exception?> _featureUnavailable = LoggerMessage.Define(
         LogLevel.Warning,
         new EventId(1, "RequestBodyLimitUnavailable"),
-        "The server does not let the request body limit be set per request; only Content-Length is checked.");
+        "The server does not let the request body limit be set per request; bodies without Content-Length are refused with 411.");
 
     private int _warned;
 
@@ -35,13 +35,27 @@ internal sealed class RequestBodyLimitMiddleware(RequestDelegate next, ILogger<R
         {
             feature.MaxRequestBodySize = limit;
         }
-        else if (Interlocked.Exchange(ref _warned, 1) == 0)
+        else
         {
-            _featureUnavailable(logger, null);
+            if (Interlocked.Exchange(ref _warned, 1) == 0)
+            {
+                _featureUnavailable(logger, null);
+            }
+
+            // Fail closed: nothing would stop a chunked body from exceeding the limit.
+            if (context.Request.ContentLength is null && HasBody(context))
+            {
+                context.Response.StatusCode = StatusCodes.Status411LengthRequired;
+                return Task.CompletedTask;
+            }
         }
 
         return next(context);
     }
+
+    private static bool HasBody(HttpContext context) =>
+        context.Request.Headers.TransferEncoding.Count > 0
+        || context.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true;
 
     private static long LimitFor(HttpContext context)
     {

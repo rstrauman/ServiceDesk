@@ -186,6 +186,22 @@ public sealed class ApiPipelineTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task B005_body_without_content_length_fails_closed_with_411_when_the_server_cannot_limit_it()
+    {
+        // TestServer has no IHttpMaxRequestBodySizeFeature, so a chunked body could not be capped.
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri("/api/test/body", UriKind.Relative))
+        {
+            Content = new StreamContent(new MemoryStream(new byte[16])),
+        };
+        request.Headers.TransferEncodingChunked = true;
+
+        using var response = await _host.Client.SendAsync(request, Ct);
+
+        await ProblemAssert.IsProblemAsync(response, HttpStatusCode.LengthRequired, "bad-request");
+        ProblemAssert.HasNoStore(response);
+    }
+
+    [Fact]
     public async Task N11_missing_per_request_body_limit_feature_is_logged_once()
     {
         // TestServer has no IHttpMaxRequestBodySizeFeature, so only Content-Length can be checked there.

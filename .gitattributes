@@ -1,0 +1,9 @@
+# Normalise text files to LF in the repository, whatever the contributor's core.autocrlf.
+# Binary files are detected automatically.
+* text=auto
+
+# Generated files: the .NET OpenAPI export and openapi-typescript write LF on every OS.
+# Pin the working copy to LF too, so a Windows checkout with core.autocrlf=true does not
+# show them as modified after `dotnet build` / `npm run check:api` (B-003).
+src/web/openapi.json                 text eol=lf
+src/web/src/app/core/api/schema.ts   text eol=lf

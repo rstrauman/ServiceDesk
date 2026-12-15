@@ -48,6 +48,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-041 | Development authorized; Sprint 1 (M1 Foundation) starts | Approved | 2026-12-14 |
 | D-042 | B-004 spec amendments: SharedKernel HTTP mapping; `method-not-allowed`, `bad-request`, 32-hex `traceId` | Approved | 2026-12-14 |
 | D-043 | N-3 initial bundle budget measured raw, not gzipped | Approved | 2026-12-14 |
+| D-044 | B-006 decisions: SharedKernel outbox plumbing (EF Core); dead outbox events kept; Dependabot security updates on | Approved | 2026-12-14 |
 
 ---
 
@@ -481,4 +482,19 @@ All other packages follow AI_WORKFLOW §11.
 **Decision:** N-3's initial bundle budget is ≤ 500 KB **raw** (uncompressed). Previously it said "gzipped".
 
 **Reasoning:** Angular budgets, the enforcement N-3 names, can only measure raw size. Raw is also the stricter reading: at B-002 the bundle was 196 KB raw, about 53 KB transferred.
+
+## D-044 — B-006 decisions and Dependabot security updates
+
+**Status:** Approved (2026-12-14) by the Product Owner, raised during #6 and #3.
+
+**Decisions:**
+1. **SharedKernel may reference EF Core (Relational) and `Microsoft.Data.SqlClient`** for the reusable outbox plumbing:
+   - the mapping, the event writer, the commit-signal interceptor and the idempotent handler base.
+
+   The dispatcher stays in the Host (ARCHITECTURE §2.5).
+   - *Reasoning:* modules must use these and can't reference the Host. The EF surface is small and easy to move later.
+   - *Alternative rejected:* a separate `SharedKernel.Persistence` project.
+2. **Dead outbox events are kept** (DATABASE §7). After max attempts an event stays unprocessed and unpurged, for manual inspection and replay. Tooling is post-MVP.
+3. **DATABASE §1 corrected:** outbox keys are the event's `uniqueidentifier`, not `bigint IDENTITY`. This matches §7.
+4. **Dependabot security updates switched on** for the repository, alongside vulnerability alerts. Routine updates still skip major versions (#3). Security fix PRs are opened regardless.
 

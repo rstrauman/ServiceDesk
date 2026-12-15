@@ -128,6 +128,8 @@ ServiceDesk.Ticketing/
 
 **HTTP mapping (D-042):** SharedKernel may reference the ASP.NET Core shared framework so that it can hold the API error vocabulary: the `ProblemCodes` constants and the `ApiProblem` factory that module endpoints use to return coded Problem Details (API_CONTRACTS §1.3). These hold HTTP mapping data only.
 
+**Outbox plumbing (D-044):** SharedKernel may also reference EF Core (Relational) and `Microsoft.Data.SqlClient` for the reusable outbox pieces every publishing module uses: the `OutboxMessages` mapping, the event writer, the commit-signal interceptor and the idempotent handler base (§3.3). The dispatcher itself lives in the Host.
+
 ### 2.6 Frontend structure (high level; detail in step 8)
 
 - Angular standalone components and signals. No NgRx in MVP.

@@ -35,6 +35,12 @@
 3. Carried in: ticket text is plain text (AS-1); immutable comments and description (AS-2, AS-4).
 4. ✅ Private clickable mockup (D-028): https://claude.ai/artifact/Pih2NNW9vBXJAiyVpDCk3H. Covers the agent workspace split view (light/dark), the portal home and a ticket on a phone, and admin branding with the contrast gate. **Approved by owner 2026-12-13.**
 
+## Hosting thoughts (2026-12-14) — still deferred to M5 (D-023)
+
+- Options and catches are noted in ARCHITECTURE §3.7.
+- Current lean: Azure F1 + Azure SQL free offer, plus repo/README/demo video in any case.
+- **Open:** "quiet when idle" background jobs (signal + slow sweep instead of polling every few seconds). Decide before B-006 / B-013 are briefed.
+
 ## Step 10 — readiness audit (2026-12-14)
 
 - Verdict: **Ready**. See `docs/process/READINESS_AUDIT.md`.

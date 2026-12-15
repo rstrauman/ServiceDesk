@@ -229,3 +229,25 @@ The target is chosen later, under a **zero-cost constraint**: every component mu
 - Use only features available in free SQL Server editions.
 - Keep storage, email and database adapters swappable.
 - Background jobs must tolerate an app that sleeps when idle: auto-close catches up on missed runs, and the outbox and email queue are durable.
+
+**Hosting notes (2026-12-14). Not a decision; the choice stays deferred to M5. Free-tier terms change, so re-check them then.**
+
+| Option | Summary | Main catches |
+|---|---|---|
+| **A. Azure App Service F1 + Azure SQL Database free offer** (current lean) | Native .NET hosting, HTTPS on `*.azurewebsites.net`. Database: 32 GB, 100,000 vCore-s a month, no time limit. Set the limit behaviour to **auto-pause, never overage billing**. | F1: 60 CPU-min a day, 1 GB RAM, 1 GB disk, sleeps when idle. App cold start plus database resume can mean a **first load of 30–60 s**. An Azure account needs card verification. **Full-Text Search on the free database not yet verified.** |
+| B. MonsterASP.NET free plan | .NET 10 + SQL Server included, no card | Free-plan limits and FTS support unclear. Less control and less portfolio credibility. |
+| C. Own PC + Cloudflare Tunnel | Same as dev (Express + FTS), no quotas, no open ports | Up only while the PC is on. Random URL unless a paid domain is used. Exposes a home machine. |
+| **D. No live site: repo, README, screenshots and demo video** (do in any case) | Zero cost and zero risk. Reviewers always see it working. | No clickable demo |
+
+- **Email (any option):** Brevo free plan (300 a day, "Sent with Brevo" footer) or Resend free (≈ 3,000 a month), both over SMTP.
+- **Ruled out:**
+  - Render, Railway, Fly.io free tiers: no SQL Server, ephemeral disk, or no free tier.
+  - Oracle Always Free ARM: SQL Server does not run on ARM.
+- **Design note (not yet decided):** the §3.2 jobs poll every few seconds. On a per-second-billed free database that keeps it awake and would use up the monthly allowance in about 2–3 days. The proposed fix is "quiet when idle":
+  - the outbox dispatcher and email sender are woken by an in-process signal after commit, with a slow fallback sweep (about 5 min);
+  - auto-close runs at startup and then on a configurable interval.
+  - To be decided before B-006 / B-013 are briefed.
+- **At M5:**
+  1. Re-check the terms.
+  2. Spike: does FTS work on the Azure SQL free database, and is the cold start acceptable?
+  3. Pick A, B or C, and produce D regardless.

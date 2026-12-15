@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="NetArchTest.Rules" />
+  </ItemGroup>
+  <!-- Referenced directly, not only through the Host, so every assembly under test is always loaded. -->
+  <ItemGroup>
+    <ProjectReference Include="../../src/ServiceDesk.Host/ServiceDesk.Host.csproj" />
+    <ProjectReference Include="../../src/ServiceDesk.SharedKernel/ServiceDesk.SharedKernel.csproj" />
+    <ProjectReference Include="../../src/Modules/Identity/ServiceDesk.Identity/ServiceDesk.Identity.csproj" />
+    <ProjectReference Include="../../src/Modules/Directory/ServiceDesk.Directory/ServiceDesk.Directory.csproj" />
+    <ProjectReference Include="../../src/Modules/Ticketing/ServiceDesk.Ticketing/ServiceDesk.Ticketing.csproj" />
+    <ProjectReference Include="../../src/Modules/Configuration/ServiceDesk.Configuration/ServiceDesk.Configuration.csproj" />
+    <ProjectReference Include="../../src/Modules/Notifications/ServiceDesk.Notifications/ServiceDesk.Notifications.csproj" />
+  </ItemGroup>
+</Project>

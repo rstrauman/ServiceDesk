@@ -1,0 +1,29 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ServiceDesk.Host/ServiceDesk.Host.csproj" />
+    <Project Path="src/ServiceDesk.SharedKernel/ServiceDesk.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/src/Modules/">
+    <Project Path="src/Modules/Configuration/ServiceDesk.Configuration/ServiceDesk.Configuration.csproj" />
+    <Project Path="src/Modules/Directory/ServiceDesk.Directory/ServiceDesk.Directory.csproj" />
+    <Project Path="src/Modules/Identity/ServiceDesk.Identity/ServiceDesk.Identity.csproj" />
+    <Project Path="src/Modules/Notifications/ServiceDesk.Notifications/ServiceDesk.Notifications.csproj" />
+    <Project Path="src/Modules/Ticketing/ServiceDesk.Ticketing/ServiceDesk.Ticketing.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ServiceDesk.ArchitectureTests/ServiceDesk.ArchitectureTests.csproj" />
+    <Project Path="tests/ServiceDesk.Configuration.Tests/ServiceDesk.Configuration.Tests.csproj" />
+    <Project Path="tests/ServiceDesk.Directory.Tests/ServiceDesk.Directory.Tests.csproj" />
+    <Project Path="tests/ServiceDesk.Identity.Tests/ServiceDesk.Identity.Tests.csproj" />
+    <Project Path="tests/ServiceDesk.IntegrationTests/ServiceDesk.IntegrationTests.csproj" />
+    <Project Path="tests/ServiceDesk.Notifications.Tests/ServiceDesk.Notifications.Tests.csproj" />
+    <Project Path="tests/ServiceDesk.Ticketing.Tests/ServiceDesk.Ticketing.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="BannedSymbols.txt" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+  </Folder>
+</Solution>

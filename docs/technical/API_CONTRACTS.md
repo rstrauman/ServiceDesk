@@ -69,7 +69,7 @@ All errors are `application/problem+json`:
   "detail": "A ticket can only move to In Progress when it has an assignee.",
   "instance": "/api/tickets/1001/status",
   "code": "invalid-transition",
-  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  "traceId": "4bf92f3577b34da6a3ce929d0e0e4736"
 }
 ```
 
@@ -88,6 +88,7 @@ Validation errors (`400`) add `errors`, keyed by camelCase field path:
 | 401 | `unauthenticated` | No or expired session |
 | 403 | `forbidden` | Visible, but the action is not permitted for the caller's role |
 | 404 | `not-found` | Missing **or not visible** |
+| 405 | `method-not-allowed` | The route exists but not for this HTTP method (D-042) |
 | 409 | `concurrency-conflict` | `version` mismatch (N-10). The UI prompts a refresh. |
 | 409 | `invalid-transition` | Lifecycle rule violated (e.g. a reopen after Closed, or a duplicate of a ticket that is itself a duplicate) |
 | 409 | `conflict` | Uniqueness clash (e.g. a team name that already exists) |
@@ -96,6 +97,8 @@ Validation errors (`400`) add `errors`, keyed by camelCase field path:
 | 429 | `rate-limited` | Auth endpoints (SECURITY §5). Includes a `Retry-After` header. |
 | 500 | `server-error` | Generic message only. No stack traces or exception text ever reach clients. |
 
+- Any other 4xx the framework produces (e.g. 406, 408, 431) uses the fallback code `bad-request` (D-042).
+- `traceId` is the request's **32-hex W3C trace ID**. The same value appears in the log scope and in the `X-Correlation-Id` response header (D-042, ARCHITECTURE §3.5).
 - `type` is a relative URI (allowed by RFC 9457).
 - `code` is the stable, machine-readable value the SPA switches on.
 - `title` is human-readable and may change.

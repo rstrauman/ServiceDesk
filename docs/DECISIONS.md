@@ -47,6 +47,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-040 | Background jobs are quiet when idle (signal-driven, slow fallback sweep) | Approved | 2026-12-14 |
 | D-041 | Development authorized; Sprint 1 (M1 Foundation) starts | Approved | 2026-12-14 |
 | D-042 | B-004 spec amendments: SharedKernel HTTP mapping; `method-not-allowed`, `bad-request`, 32-hex `traceId` | Approved | 2026-12-14 |
+| D-043 | N-3 initial bundle budget measured raw, not gzipped | Approved | 2026-12-14 |
 
 ---
 
@@ -472,4 +473,12 @@ All other packages follow AI_WORKFLOW §11.
    - `405 method-not-allowed`
    - `bad-request` as the fallback for any other framework-produced 4xx.
 3. **`traceId` format:** `traceId` is the 32-hex W3C trace ID, the same value as in the log scope and the `X-Correlation-Id` header.
+
+## D-043 — N-3 bundle budget measured raw
+
+**Status:** Approved (2026-12-14)
+
+**Decision:** N-3's initial bundle budget is ≤ 500 KB **raw** (uncompressed). Previously it said "gzipped".
+
+**Reasoning:** Angular budgets, the enforcement N-3 names, can only measure raw size. Raw is also the stricter reading: at B-002 the bundle was 196 KB raw, about 53 KB transferred.
 

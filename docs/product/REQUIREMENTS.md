@@ -53,7 +53,7 @@ In-app notification center · full ticket merging · real-time updates (SignalR)
 |---|---|---|
 | N-1 | Reference data volume | Design and test against 100k tickets, ~1M comments, 200 staff, 10k requesters (generated seed data) |
 | N-2 | API latency | p95 < 300 ms for ticket list/detail at N-1 volume; search p95 < 500 ms |
-| N-3 | Frontend performance | LCP < 2.5 s on broadband; route transitions < 200 ms perceived (skeleton states); initial JS budget ≤ 500 KB gzipped (enforced via Angular budgets) |
+| N-3 | Frontend performance | LCP < 2.5 s on broadband; route transitions < 200 ms perceived (skeleton states); initial bundle budget ≤ 500 KB **raw** (enforced via Angular budgets, which measure uncompressed size; D-043) |
 | N-4 | Lists | Server-side filtering, sorting, pagination; default page size 25, max 100 |
 | N-5 | Search | Ticket-number match + SQL Server Full-Text Search on title & description; comment search deferred |
 | N-6 | Accessibility | WCAG 2.2 AA; full keyboard operability; automated a11y checks in CI |

@@ -50,21 +50,26 @@ public sealed class SpaHostingTests(SpaHostingTests.SpaFactory factory) : IClass
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    /// <summary>Boots the Host in Production with a temporary web root holding a minimal index.html.</summary>
+    /// <summary>
+    /// Boots the Host in Production with a temporary web root holding a minimal index.html, and a separate temporary
+    /// file-storage root (required outside Development).
+    /// </summary>
     public sealed class SpaFactory : WebApplicationFactory<Program>
     {
         private readonly string _webRoot = System.IO.Directory.CreateTempSubdirectory("sd-spa-").FullName;
+        private readonly string _fileRoot = System.IO.Directory.CreateTempSubdirectory("sd-spa-files-").FullName;
 
         public SpaFactory() =>
             File.WriteAllText(Path.Combine(_webRoot, "index.html"), $"<!doctype html><html><body>{_indexMarker}</body></html>");
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-            builder.UseEnvironment("Production").UseWebRoot(_webRoot);
+            builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot);
 
         protected override void Dispose(bool disposing)
         {
             base.Dispose(disposing);
             System.IO.Directory.Delete(_webRoot, recursive: true);
+            System.IO.Directory.Delete(_fileRoot, recursive: true);
         }
     }
 }

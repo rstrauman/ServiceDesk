@@ -13,7 +13,8 @@ namespace ServiceDesk.IntegrationTests.Http;
 
 /// <summary>
 /// The real Program in Production over HTTPS (<c>https://servicedesk.test</c>, not localhost), with a temporary
-/// web root holding a built-SPA stand-in: <c>index.html</c> and a hashed <c>main-*.js</c>.
+/// web root holding a built-SPA stand-in: <c>index.html</c> and a hashed <c>main-*.js</c>, and a separate temporary
+/// file-storage root (<c>FileStorage:RootPath</c> is required outside Development).
 /// </summary>
 public sealed class ProductionHostFactory : WebApplicationFactory<Program>
 {
@@ -21,6 +22,7 @@ public sealed class ProductionHostFactory : WebApplicationFactory<Program>
     public const string MainScript = "/main-TEST1234.js";
 
     private readonly string _webRoot = System.IO.Directory.CreateTempSubdirectory("sd-prod-").FullName;
+    private readonly string _fileRoot = System.IO.Directory.CreateTempSubdirectory("sd-prod-files-").FullName;
 
     public ProductionHostFactory()
     {
@@ -41,13 +43,18 @@ public sealed class ProductionHostFactory : WebApplicationFactory<Program>
         WithWebHostBuilder(b => b.ConfigureAppConfiguration(c =>
             c.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:ServiceDesk"] = connectionString })));
 
+    public string WebRoot => _webRoot;
+
+    public string FileRoot => _fileRoot;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.UseEnvironment("Production").UseWebRoot(_webRoot);
+        builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot);
 
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
         System.IO.Directory.Delete(_webRoot, recursive: true);
+        System.IO.Directory.Delete(_fileRoot, recursive: true);
     }
 
     /// <summary>Never authenticates anyone, so every authorization challenge is a 401.</summary>

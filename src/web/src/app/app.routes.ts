@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { devRoutes } from './dev/dev-routes';
 
 /** Each area is lazy-loaded into its own chunk (ARCHITECTURE §2.6). */
 export const routes: Routes = [
@@ -12,6 +13,7 @@ export const routes: Routes = [
     loadChildren: () => import('./workspace/workspace.routes').then((m) => m.workspaceRoutes),
   },
   { path: 'admin', loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes) },
+  ...devRoutes,
   {
     path: '**',
     title: 'Page not found',

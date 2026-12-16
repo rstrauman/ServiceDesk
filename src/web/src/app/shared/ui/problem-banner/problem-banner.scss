@@ -1,0 +1,67 @@
+:host {
+  display: block;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sd-sys-space-3);
+  padding: var(--sd-sys-space-3) var(--sd-sys-space-4);
+  border: var(--sd-sys-border-width) solid var(--sd-sys-danger);
+  border-inline-start-width: var(--sd-sys-indicator-width);
+  border-radius: var(--sd-sys-radius-md);
+  background: var(--sd-sys-danger-container);
+  color: var(--sd-sys-on-surface);
+  font: var(--sd-sys-type-body-md);
+}
+
+.icon {
+  flex: none;
+  color: var(--sd-sys-danger);
+}
+
+// Warnings (stale data, rate limit, session) use the Waiting amber pair (DS §4, 6.4 : 1).
+.banner.warning {
+  border-color: var(--sd-sys-status-waiting-fg);
+  background: var(--sd-sys-status-waiting-bg);
+  color: var(--sd-sys-status-waiting-fg);
+
+  .icon {
+    color: inherit;
+  }
+}
+
+.body {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.message,
+.reference {
+  margin: 0;
+}
+
+.tick {
+  font-variant-numeric: tabular-nums;
+}
+
+.reference {
+  margin-top: var(--sd-sys-space-1);
+
+  code {
+    font-family: var(--sd-sys-font-mono);
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+}
+
+.action {
+  flex: none;
+  // The brand blue falls under 4.5 : 1 on the tinted banner backgrounds; the button takes the
+  // banner's own (verified) text colour instead.
+  --mat-button-outlined-label-text-color: currentColor;
+  --mat-button-outlined-outline-color: currentColor;
+  --mat-button-outlined-state-layer-color: currentColor;
+  --mat-button-outlined-ripple-color: transparent;
+}

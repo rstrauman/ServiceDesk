@@ -12,4 +12,9 @@ export const routes: Routes = [
     loadChildren: () => import('./workspace/workspace.routes').then((m) => m.workspaceRoutes),
   },
   { path: 'admin', loadChildren: () => import('./admin/admin.routes').then((m) => m.adminRoutes) },
+  {
+    path: '**',
+    title: 'Page not found',
+    loadComponent: () => import('./shared/ui/not-found/not-found-page').then((m) => m.NotFoundPage),
+  },
 ];

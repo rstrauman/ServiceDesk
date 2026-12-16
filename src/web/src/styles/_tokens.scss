@@ -1,0 +1,178 @@
+// Design tokens (DESIGN_SYSTEM §2.2, §3.1, §3.2).
+//
+// This is the ONLY file allowed to hold raw colour values (DS §8, D-045; enforced by
+// `npm run check:colors`). Components read `--sd-sys-*` custom properties only.
+//
+// Theme switching (DS §3.1):
+// - no `data-theme` on <html>  -> follow the OS via `prefers-color-scheme` (pure CSS, no JS needed)
+// - `data-theme="light"`       -> light, whatever the OS says
+// - `data-theme="dark"`        -> dark, whatever the OS says
+
+// ---------------------------------------------------------------------------
+// Reference tier: raw palette. Never used directly in components.
+// ---------------------------------------------------------------------------
+:root {
+  --sd-ref-white: #ffffff;
+  --sd-ref-black: #000000;
+
+  --sd-ref-gray-50: #f7f8fa;
+  --sd-ref-gray-100: #e8eaee;
+  --sd-ref-gray-200: #d5d9e0;
+  --sd-ref-gray-300: #a0a6b3;
+  --sd-ref-gray-400: #8a909c;
+  --sd-ref-gray-500: #6b7280;
+  --sd-ref-gray-600: #5b6170;
+  --sd-ref-gray-700: #343842;
+  --sd-ref-gray-800: #1a1d23;
+  --sd-ref-gray-850: #16181d;
+  --sd-ref-gray-900: #0f1115;
+
+  --sd-ref-blue-300: #8fa8ff;
+  --sd-ref-blue-600: #2f5bea;
+
+  --sd-ref-coral-200: #ff9a80;
+  --sd-ref-coral-400: #ff6b4a;
+  --sd-ref-coral-700: #c2410c;
+
+  --sd-ref-red-100: #f2b8b5;
+  --sd-ref-red-700: #b3261e;
+
+  --sd-ref-green-100: #bbf7d0;
+  --sd-ref-green-800: #166534;
+
+  --sd-ref-amber-50: #fff7e0;
+  --sd-ref-amber-500: #f59e0b;
+  --sd-ref-amber-600: #d97706;
+  --sd-ref-amber-950: #2a2414;
+}
+
+// ---------------------------------------------------------------------------
+// System tier: semantic colour, themed per light and dark (DS §3.2).
+// ---------------------------------------------------------------------------
+$light: (
+  canvas: var(--sd-ref-gray-50),
+  surface: var(--sd-ref-white),
+  on-surface: var(--sd-ref-gray-800),
+  on-surface-muted: var(--sd-ref-gray-600),
+  border: var(--sd-ref-gray-200),
+  input-border: var(--sd-ref-gray-400),
+  brand: var(--sd-ref-blue-600),
+  on-brand: var(--sd-ref-white),
+  // Brand used on inverse surfaces (snackbar actions): the other theme's brand.
+  brand-inverse: var(--sd-ref-blue-300),
+  accent-fill: var(--sd-ref-coral-400),
+  accent-text: var(--sd-ref-coral-700),
+  danger: var(--sd-ref-red-700),
+  on-danger: var(--sd-ref-white),
+  success: var(--sd-ref-green-800),
+  internal-note-bg: var(--sd-ref-amber-50),
+  internal-note-border: var(--sd-ref-amber-600),
+  scrim: var(--sd-ref-black),
+  shadow: var(--sd-ref-black),
+);
+
+$dark: (
+  canvas: var(--sd-ref-gray-900),
+  surface: var(--sd-ref-gray-850),
+  on-surface: var(--sd-ref-gray-100),
+  on-surface-muted: var(--sd-ref-gray-300),
+  border: var(--sd-ref-gray-700),
+  input-border: var(--sd-ref-gray-500),
+  brand: var(--sd-ref-blue-300),
+  on-brand: var(--sd-ref-gray-900),
+  brand-inverse: var(--sd-ref-blue-600),
+  accent-fill: var(--sd-ref-coral-200),
+  accent-text: var(--sd-ref-coral-200),
+  danger: var(--sd-ref-red-100),
+  on-danger: var(--sd-ref-gray-900),
+  success: var(--sd-ref-green-100),
+  internal-note-bg: var(--sd-ref-amber-950),
+  internal-note-border: var(--sd-ref-amber-500),
+  scrim: var(--sd-ref-black),
+  shadow: var(--sd-ref-black),
+);
+
+// Tokens derived from the ones above, so they follow the theme (and branding) automatically.
+$derived: (
+  focus-ring: var(--sd-sys-brand),
+  brand-container: color-mix(in srgb, var(--sd-sys-brand) 14%, var(--sd-sys-surface)),
+  danger-container: color-mix(in srgb, var(--sd-sys-danger) 14%, var(--sd-sys-surface)),
+  hover-overlay: color-mix(in srgb, var(--sd-sys-on-surface) 8%, transparent),
+  surface-sunken: var(--sd-sys-canvas),
+);
+
+@mixin -emit($map) {
+  @each $name, $value in $map {
+    --sd-sys-#{$name}: #{$value};
+  }
+}
+
+:root {
+  color-scheme: light dark;
+  @include -emit($light);
+  @include -emit($derived);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include -emit($dark);
+  }
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  @include -emit($light);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  @include -emit($dark);
+}
+
+// ---------------------------------------------------------------------------
+// Spacing, shape, elevation, motion (DS §2.2).
+// ---------------------------------------------------------------------------
+:root {
+  // 4 px grid
+  --sd-sys-space-1: 4px;
+  --sd-sys-space-2: 8px;
+  --sd-sys-space-3: 12px;
+  --sd-sys-space-4: 16px;
+  --sd-sys-space-5: 24px;
+  --sd-sys-space-6: 32px;
+  --sd-sys-space-7: 48px;
+  --sd-sys-space-8: 64px;
+
+  --sd-sys-radius-sm: 6px;
+  --sd-sys-radius-md: 10px;
+  --sd-sys-radius-lg: 16px;
+  --sd-sys-radius-full: 9999px;
+
+  // Borders separate surfaces; shadows only on floating layers (menus, dialogs, snackbars).
+  --sd-sys-border-width: 1px;
+  --sd-sys-elevation-floating: 0 4px 16px color-mix(in srgb, var(--sd-sys-shadow) 18%, transparent);
+
+  --sd-sys-motion-duration-short: 150ms;
+  --sd-sys-motion-duration-medium: 250ms;
+  --sd-sys-motion-duration-long: 400ms;
+  --sd-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  // Layout
+  --sd-sys-target-min: 24px; // WCAG 2.5.8
+  --sd-sys-target-touch: 40px; // design target on touch
+  --sd-sys-topbar-height: 56px;
+  --sd-sys-sidebar-width: 256px;
+  --sd-sys-rail-width: 72px;
+  --sd-sys-content-form-max: 720px;
+  --sd-sys-content-list-max: 960px;
+  --sd-sys-search-max: 480px;
+  --sd-sys-indicator-width: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --sd-sys-motion-duration-short: 0ms;
+    --sd-sys-motion-duration-medium: 0ms;
+    --sd-sys-motion-duration-long: 0ms;
+  }
+}

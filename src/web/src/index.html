@@ -5,6 +5,10 @@
   <title>ServiceDesk</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Lets the browser paint the default canvas in the OS theme before any CSS or JS runs. -->
+  <meta name="color-scheme" content="light dark">
+  <!-- Only Inter is preloaded (DESIGN_SYSTEM §2.1); self-hosted, so CSP font-src 'self' holds. -->
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="icon" type="image/x-icon" href="favicon.ico">
 </head>
 <body>

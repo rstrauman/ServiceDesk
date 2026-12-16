@@ -1,0 +1,70 @@
+// Type scale (DESIGN_SYSTEM §2.1). rem values assume a 16 px root.
+// Each `--sd-sys-type-*` token is a `font` shorthand, so components write
+// `font: var(--sd-sys-type-title-lg);`.
+
+@use 'sass:list';
+
+$scale: (
+  display-lg: (
+    700,
+    2.25rem,
+    2.75rem,
+    display,
+  ),
+  display-md: (
+    700,
+    1.75rem,
+    2.25rem,
+    display,
+  ),
+  title-lg: (
+    500,
+    1.375rem,
+    1.875rem,
+    display,
+  ),
+  title-md: (
+    600,
+    1.125rem,
+    1.5rem,
+    body,
+  ),
+  body-lg: (
+    400,
+    1rem,
+    1.5rem,
+    body,
+  ),
+  body-md: (
+    400,
+    0.875rem,
+    1.25rem,
+    body,
+  ),
+  label: (
+    500,
+    0.8125rem,
+    1.125rem,
+    body,
+  ),
+  caption: (
+    400,
+    0.75rem,
+    1rem,
+    body,
+  ),
+);
+
+:root {
+  --sd-sys-font-display: 'Space Grotesk', 'Inter Variable', system-ui, sans-serif;
+  --sd-sys-font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sd-sys-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  @each $name, $spec in $scale {
+    $weight: list.nth($spec, 1);
+    $size: list.nth($spec, 2);
+    $line: list.nth($spec, 3);
+    $family: list.nth($spec, 4);
+    --sd-sys-type-#{$name}: #{$weight} #{$size}/#{$line} var(--sd-sys-font-#{$family});
+  }
+}

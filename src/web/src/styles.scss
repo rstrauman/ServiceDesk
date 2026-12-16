@@ -1,1 +1,117 @@
-/* You can add global styles to this file, and also import other style files */
+// Global styles. Tokens first, then Material, then base rules.
+@use 'styles/tokens';
+@use 'styles/typography';
+@use 'styles/fonts';
+@use 'styles/material-theme';
+
+html {
+  background: var(--sd-sys-canvas);
+  color: var(--sd-sys-on-surface);
+  font: var(--sd-sys-type-body-md);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  // Sticky top bars never hide the focused element (WCAG 2.4.11, SCREENS §7).
+  scroll-padding-top: calc(var(--sd-sys-topbar-height) + var(--sd-sys-space-2));
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+a {
+  color: var(--sd-sys-brand);
+}
+
+// Visible focus ring (DS §3.2): 2 px outline, 2 px offset, brand colour.
+:focus-visible {
+  outline: 2px solid var(--sd-sys-focus-ring);
+  outline-offset: 2px;
+}
+
+// Material resets the outline on some interactive items (e.g. `.mat-mdc-menu-item:focus`) and
+// relies on a faint state layer. Restore the DS ring on keyboard focus, inset so the menu panel
+// doesn't clip it. `html` raises specificity above Material's runtime-injected styles.
+html .mat-mdc-menu-item:focus-visible,
+html .mat-mdc-list-item:focus-visible,
+html .mat-mdc-option:focus-visible,
+html .mat-mdc-tab:focus-visible,
+html .mat-mdc-chip-action:focus-visible {
+  outline: 2px solid var(--sd-sys-focus-ring);
+  outline-offset: -4px;
+}
+
+// Headings that receive programmatic focus on route change don't need a ring for mouse users,
+// but keyboard users still see where they are.
+[tabindex='-1']:focus:not(:focus-visible) {
+  outline: none;
+}
+
+// Material Symbols SVGs have no fill of their own.
+.mat-icon svg {
+  fill: currentColor;
+}
+
+// Skip link (SCREENS §2): hidden until focused.
+.sd-skip-link {
+  position: absolute;
+  inset-inline-start: var(--sd-sys-space-2);
+  inset-block-start: var(--sd-sys-space-2);
+  z-index: 1000;
+  padding: var(--sd-sys-space-2) var(--sd-sys-space-4);
+  border-radius: var(--sd-sys-radius-sm);
+  background: var(--sd-sys-brand);
+  color: var(--sd-sys-on-brand);
+  font: var(--sd-sys-type-label);
+  text-decoration: none;
+  transform: translateY(-200%);
+
+  &:focus {
+    transform: none;
+  }
+}
+
+// Page titles: display-md in the portal, title-lg in workspace and admin (DS §2.1).
+main h1 {
+  margin: 0 0 var(--sd-sys-space-4);
+  font: var(--sd-sys-type-title-lg);
+}
+
+.sd-shell-portal main h1 {
+  font: var(--sd-sys-type-display-md);
+}
+
+// Inputs are 16 px or larger on touch devices, which prevents iOS zoom (SCREENS §6).
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+}
+
+// Reduced motion (DS §2.2): everything becomes effectively instant, Material included.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+// Visually hidden but still read by screen readers (labels in the icon rail, search label).
+.sd-visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}

@@ -37,13 +37,51 @@
   --sd-ref-red-100: #f2b8b5;
   --sd-ref-red-700: #b3261e;
 
-  --sd-ref-green-100: #bbf7d0;
+  --sd-ref-green-200: #bbf7d0;
   --sd-ref-green-800: #166534;
 
   --sd-ref-amber-50: #fff7e0;
   --sd-ref-amber-500: #f59e0b;
   --sd-ref-amber-600: #d97706;
   --sd-ref-amber-950: #2a2414;
+
+  // Status and priority palette (DS §4, contrast verified there). Copied exactly; do not adjust
+  // one value without re-verifying its fg/bg pair.
+  --sd-ref-blue-100: #dbeafe;
+  --sd-ref-blue-200: #bfdbfe;
+  --sd-ref-blue-800: #1e40af;
+  --sd-ref-blue-900: #1e3a8a;
+
+  --sd-ref-indigo-100: #e0e7ff;
+  --sd-ref-indigo-200: #c7d2fe;
+  --sd-ref-indigo-800: #3730a3;
+  --sd-ref-indigo-900: #312e81;
+
+  --sd-ref-violet-100: #ede9fe;
+  --sd-ref-violet-200: #ddd6fe;
+  --sd-ref-violet-700: #6d28d9;
+  --sd-ref-violet-900: #4c1d95;
+
+  --sd-ref-amber-100: #fef3c7;
+  --sd-ref-amber-200: #fde68a;
+  --sd-ref-amber-800: #92400e;
+  --sd-ref-amber-900: #78350f;
+
+  --sd-ref-green-100: #dcfce7;
+  --sd-ref-green-900: #14532d;
+
+  // Neutral (cool gray) for Closed; a separate family from the app's custom gray scale above.
+  --sd-ref-neutral-200: #e5e7eb;
+  --sd-ref-neutral-300: #d1d5db;
+  --sd-ref-neutral-700: #374151;
+
+  --sd-ref-orange-100: #ffedd5;
+  --sd-ref-orange-200: #fed7aa;
+  --sd-ref-orange-800: #9a3412;
+  --sd-ref-orange-900: #7c2d12;
+
+  // Urgent priority fill (white on it is 6.5 : 1). Not the Material error red (`red-700`).
+  --sd-ref-ruby-700: #b91c1c;
 }
 
 // ---------------------------------------------------------------------------
@@ -69,6 +107,24 @@ $light: (
   internal-note-border: var(--sd-ref-amber-600),
   scrim: var(--sd-ref-black),
   shadow: var(--sd-ref-black),
+  // Ticket statuses (DS §4): text on a tinted background.
+  status-new-fg: var(--sd-ref-blue-800),
+  status-new-bg: var(--sd-ref-blue-100),
+  status-open-fg: var(--sd-ref-indigo-800),
+  status-open-bg: var(--sd-ref-indigo-100),
+  status-in-progress-fg: var(--sd-ref-violet-700),
+  status-in-progress-bg: var(--sd-ref-violet-100),
+  status-waiting-fg: var(--sd-ref-amber-800),
+  status-waiting-bg: var(--sd-ref-amber-100),
+  status-resolved-fg: var(--sd-ref-green-800),
+  status-resolved-bg: var(--sd-ref-green-100),
+  status-closed-fg: var(--sd-ref-neutral-700),
+  status-closed-bg: var(--sd-ref-neutral-200),
+  // Priorities (DS §4). Urgent is the same solid badge in both themes.
+  priority-urgent-fg: var(--sd-ref-white),
+  priority-urgent-bg: var(--sd-ref-ruby-700),
+  priority-high-fg: var(--sd-ref-orange-800),
+  priority-high-bg: var(--sd-ref-orange-100),
 );
 
 $dark: (
@@ -85,11 +141,27 @@ $dark: (
   accent-text: var(--sd-ref-coral-200),
   danger: var(--sd-ref-red-100),
   on-danger: var(--sd-ref-gray-900),
-  success: var(--sd-ref-green-100),
+  success: var(--sd-ref-green-200),
   internal-note-bg: var(--sd-ref-amber-950),
   internal-note-border: var(--sd-ref-amber-500),
   scrim: var(--sd-ref-black),
   shadow: var(--sd-ref-black),
+  status-new-fg: var(--sd-ref-blue-200),
+  status-new-bg: var(--sd-ref-blue-900),
+  status-open-fg: var(--sd-ref-indigo-200),
+  status-open-bg: var(--sd-ref-indigo-900),
+  status-in-progress-fg: var(--sd-ref-violet-200),
+  status-in-progress-bg: var(--sd-ref-violet-900),
+  status-waiting-fg: var(--sd-ref-amber-200),
+  status-waiting-bg: var(--sd-ref-amber-900),
+  status-resolved-fg: var(--sd-ref-green-200),
+  status-resolved-bg: var(--sd-ref-green-900),
+  status-closed-fg: var(--sd-ref-neutral-300),
+  status-closed-bg: var(--sd-ref-neutral-700),
+  priority-urgent-fg: var(--sd-ref-white),
+  priority-urgent-bg: var(--sd-ref-ruby-700),
+  priority-high-fg: var(--sd-ref-orange-200),
+  priority-high-bg: var(--sd-ref-orange-900),
 );
 
 // Tokens derived from the ones above, so they follow the theme (and branding) automatically.
@@ -99,6 +171,9 @@ $derived: (
   danger-container: color-mix(in srgb, var(--sd-sys-danger) 14%, var(--sd-sys-surface)),
   hover-overlay: color-mix(in srgb, var(--sd-sys-on-surface) 8%, transparent),
   surface-sunken: var(--sd-sys-canvas),
+  // Loading skeletons: a faint block and the shimmer band that sweeps across it.
+  skeleton: color-mix(in srgb, var(--sd-sys-on-surface) 9%, var(--sd-sys-surface)),
+  skeleton-shine: color-mix(in srgb, var(--sd-sys-on-surface) 3%, var(--sd-sys-surface)),
 );
 
 @mixin -emit($map) {

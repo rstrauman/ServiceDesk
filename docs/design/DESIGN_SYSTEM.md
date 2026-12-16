@@ -113,7 +113,7 @@ All of these are decorative or redundant, so the fill's 2.8 : 1 is acceptable.
 
 ## 4. Status & priority language
 
-**Ticket statuses.** Text on tinted background, with the contrast shown for light / dark.
+**Ticket statuses.** Text on tinted background, with the contrast shown for light / dark. Status names are shown in sentence case in the UI ("In progress"), per §6.
 
 | Status | Icon | Light fg / bg | Dark fg / bg | Contrast |
 |---|---|---|---|---|
@@ -128,7 +128,7 @@ All of these are decorative or redundant, so the fill's 2.8 : 1 is acceptable.
 
 | Priority | Style |
 |---|---|
-| Urgent | **Solid** badge: white on `#B91C1C` (6.5 : 1), `priority_high` icon, plus the coral row stripe in queues |
+| Urgent | **Solid** badge: white on `#B91C1C` (6.5 : 1), the same in light and dark, `priority_high` icon, plus the coral row stripe in queues |
 | High | `#9A3412` on `#FFEDD5` (6.4) / dark `#FED7AA` on `#7C2D12` (6.9), `keyboard_double_arrow_up` icon |
 | Normal | Neutral outline badge |
 | Low | Muted text, `keyboard_double_arrow_down` icon |

@@ -6,12 +6,14 @@ namespace ServiceDesk.SharedKernel.Files;
 /// <summary>
 /// Streams a stored file as a download (API_CONTRACTS §1.6, ARCHITECTURE §3.4): <c>Content-Disposition: attachment</c>
 /// with an ASCII <c>filename</c> and an RFC 5987 <c>filename*</c>, <c>X-Content-Type-Options: nosniff</c>, the
-/// stored (validated) content type and <c>Cache-Control: no-store</c>. Disposes the stream when done.
+/// stored (validated) content type (anything off the upload allowlist is sent as <c>application/octet-stream</c>)
+/// and <c>Cache-Control: no-store</c>. Disposes the stream when done.
 /// </summary>
 /// <example><c>return new FileDownloadResult(stream, attachment.FileName, attachment.ContentType);</c></example>
 public sealed class FileDownloadResult : IResult
 {
     private const string _fallbackName = "download";
+    private const string _fallbackContentType = "application/octet-stream";
 
     public FileDownloadResult(Stream content, string? fileName, string contentType)
     {
@@ -19,13 +21,14 @@ public sealed class FileDownloadResult : IResult
         ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
         Content = content;
         FileName = fileName;
-        ContentType = contentType;
+        ContentType = FileTypes.IsAllowedContentType(contentType) ? contentType : _fallbackContentType;
     }
 
     public Stream Content { get; }
 
     public string? FileName { get; }
 
+    /// <summary>The stored content type when it is one the upload allowlist produces; otherwise <c>application/octet-stream</c>.</summary>
     public string ContentType { get; }
 
     public async Task ExecuteAsync(HttpContext httpContext)

@@ -37,5 +37,7 @@ internal static class FileTypes
     public static bool TryGet(string extension, [NotNullWhen(true)] out FileType? type) =>
         _byExtension.TryGetValue(extension, out type);
 
-    public static FileType Get(string extension) => _byExtension[extension];
+    /// <summary>True for a content type this allowlist produces (ordinal, case-insensitive).</summary>
+    public static bool IsAllowedContentType(string contentType) =>
+        _byExtension.Values.Any(t => string.Equals(t.ContentType, contentType, StringComparison.OrdinalIgnoreCase));
 }

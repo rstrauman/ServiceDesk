@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Options;
 
 namespace ServiceDesk.SharedKernel.Files;
@@ -25,22 +26,65 @@ public enum UploadFailure
     Empty,
 }
 
-/// <summary>The outcome of validating one file.</summary>
-/// <param name="FileName">The sanitized file name to store as metadata (<see cref="UploadFileName.Sanitize"/>).</param>
-/// <param name="Failure">Why the file was refused, or <see langword="null"/> when it is valid.</param>
-/// <param name="ContentType">
-/// The content type derived from the detected type (DB §4.6), never from the client's header. Set when the
-/// extension is allowed.
-/// </param>
-public sealed record UploadValidationResult(string FileName, UploadFailure? Failure, string? ContentType)
+/// <summary>The outcome of <see cref="UploadValidator.ValidateAsync"/> for one file.</summary>
+public sealed class UploadValidationResult
 {
-    public bool IsValid => Failure is null;
+    private UploadValidationResult(string fileName, UploadFailure? failure, ValidatedUpload? upload)
+    {
+        FileName = fileName;
+        Failure = failure;
+        Upload = upload;
+    }
+
+    /// <summary>The sanitized file name (<see cref="UploadFileName.Sanitize"/>), e.g. for an error message.</summary>
+    public string FileName { get; }
+
+    /// <summary>Why the file was refused, or <see langword="null"/> when it is valid.</summary>
+    public UploadFailure? Failure { get; }
+
+    /// <summary>The file to pass to <see cref="IFileStorage.SaveAsync"/>; set only when the file is valid.</summary>
+    public ValidatedUpload? Upload { get; }
+
+    [MemberNotNullWhen(true, nameof(Upload))]
+    public bool IsValid => Upload is not null;
+
+    internal static UploadValidationResult Valid(ValidatedUpload upload) => new(upload.FileName, null, upload);
+
+    internal static UploadValidationResult Refused(string fileName, UploadFailure failure) => new(fileName, failure, null);
+}
+
+/// <summary>
+/// A file that passed every N-8 check. Only <see cref="UploadValidator"/> can create one, and
+/// <see cref="IFileStorage.SaveAsync"/> accepts nothing else, so validation cannot be skipped.
+/// </summary>
+public sealed class ValidatedUpload
+{
+    internal ValidatedUpload(string fileName, string contentType, Stream content, long sizeBytes)
+    {
+        FileName = fileName;
+        ContentType = contentType;
+        Content = content;
+        SizeBytes = sizeBytes;
+    }
+
+    /// <summary>The sanitized file name to store as metadata (DB §4.6 <c>FileName</c>).</summary>
+    public string FileName { get; }
+
+    /// <summary>Derived from the detected type (DB §4.6 <c>ContentType</c>), never from the client's header.</summary>
+    public string ContentType { get; }
+
+    /// <summary>The validated, seekable stream, at position 0. The caller still owns and disposes it.</summary>
+    public Stream Content { get; }
+
+    /// <summary>The validated length in bytes.</summary>
+    public long SizeBytes { get; }
 }
 
 /// <summary>
 /// Upload validation for REQUIREMENTS N-8 (ARCHITECTURE §3.4) in two steps: a cheap <see cref="PreCheck"/> on the
 /// name and declared size (plus <see cref="CheckCount"/>), then <see cref="ValidateAsync"/>, which streams the
-/// content and checks that its signature matches the extension.
+/// content, checks that its signature matches the extension and returns the <see cref="ValidatedUpload"/> that
+/// <see cref="IFileStorage.SaveAsync"/> requires.
 /// </summary>
 public sealed class UploadValidator
 {
@@ -59,19 +103,9 @@ public sealed class UploadValidator
         fileCount > _limits.MaxFilesPerUpload ? UploadFailure.TooManyFiles : null;
 
     /// <summary>Checks the extension allowlist and the declared size. Reads no content.</summary>
-    public UploadValidationResult PreCheck(string? fileName, long declaredLength)
-    {
-        var name = UploadFileName.Sanitize(fileName);
-        if (!FileTypes.TryGet(UploadFileName.ExtensionOf(name), out var type))
-        {
-            return new UploadValidationResult(name, UploadFailure.TypeNotAllowed, null);
-        }
-
-        UploadFailure? failure = declaredLength <= 0 ? UploadFailure.Empty
-            : declaredLength > _limits.MaxFileBytes ? UploadFailure.TooLarge
-            : null;
-        return new UploadValidationResult(name, failure, type.ContentType);
-    }
+    /// <returns>Why the file would be refused, or <see langword="null"/> when it may be validated.</returns>
+    public UploadFailure? PreCheck(string? fileName, long declaredLength) =>
+        CheckNameAndLength(UploadFileName.Sanitize(fileName), declaredLength, out _);
 
     /// <summary>
     /// Runs <see cref="PreCheck"/> on the actual length, then checks the whole content against the extension's
@@ -80,7 +114,7 @@ public sealed class UploadValidator
     /// </summary>
     /// <param name="content">
     /// A readable, seekable stream (e.g. <c>IFormFile.OpenReadStream()</c>). The whole stream is validated and it is
-    /// left at position 0, ready for <see cref="IFileStorage.SaveAsync"/>.
+    /// left at position 0; on success it becomes <see cref="ValidatedUpload.Content"/>.
     /// </param>
     public async Task<UploadValidationResult> ValidateAsync(string? fileName, Stream content, CancellationToken cancellationToken)
     {
@@ -90,22 +124,36 @@ public sealed class UploadValidator
             throw new ArgumentException("The upload stream must be readable and seekable.", nameof(content));
         }
 
-        var result = PreCheck(fileName, content.Length);
-        if (!result.IsValid)
+        var name = UploadFileName.Sanitize(fileName);
+        var length = content.Length;
+        if (CheckNameAndLength(name, length, out var type) is { } failure)
         {
-            return result;
+            return UploadValidationResult.Refused(name, failure);
         }
 
-        var type = FileTypes.Get(UploadFileName.ExtensionOf(result.FileName));
         try
         {
             content.Position = 0;
-            var matches = await FileSignatures.MatchesAsync(type, content, _limits.MaxFileBytes, cancellationToken);
-            return matches ? result : result with { Failure = UploadFailure.SignatureMismatch };
+            var matches = await FileSignatures.MatchesAsync(type!, content, _limits.MaxFileBytes, cancellationToken);
+            return matches
+                ? UploadValidationResult.Valid(new ValidatedUpload(name, type!.ContentType, content, length))
+                : UploadValidationResult.Refused(name, UploadFailure.SignatureMismatch);
         }
         finally
         {
             content.Position = 0;
         }
+    }
+
+    private UploadFailure? CheckNameAndLength(string sanitizedName, long length, out FileType? type)
+    {
+        if (!FileTypes.TryGet(UploadFileName.ExtensionOf(sanitizedName), out type))
+        {
+            return UploadFailure.TypeNotAllowed;
+        }
+
+        return length <= 0 ? UploadFailure.Empty
+            : length > _limits.MaxFileBytes ? UploadFailure.TooLarge
+            : null;
     }
 }

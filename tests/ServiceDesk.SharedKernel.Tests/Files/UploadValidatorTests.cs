@@ -37,8 +37,9 @@ public sealed class UploadValidatorTests
         var result = await ValidateAsync(name, content);
 
         Assert.True(result.IsValid, $"{name}: {result.Failure}");
-        Assert.Equal(contentType, result.ContentType);
-        Assert.Equal(name, result.FileName);
+        Assert.Equal(contentType, result.Upload.ContentType);
+        Assert.Equal(name, result.Upload.FileName);
+        Assert.Equal(content.Length, result.Upload.SizeBytes);
     }
 
     [Theory]
@@ -77,7 +78,7 @@ public sealed class UploadValidatorTests
         var result = await ValidateAsync(name, Samples.Png);
 
         Assert.Equal(UploadFailure.TypeNotAllowed, result.Failure);
-        Assert.Null(result.ContentType);
+        Assert.Null(result.Upload);
     }
 
     [Fact]
@@ -132,6 +133,71 @@ public sealed class UploadValidatorTests
         var result = await ValidateAsync(name, content);
 
         Assert.Equal(UploadFailure.SignatureMismatch, result.Failure);
+    }
+
+    [Theory]
+    [InlineData("<!-- comment -->")]
+    [InlineData("<!DOCTYPE html>")]
+    [InlineData("<?xml version=\"1.0\"?>")]
+    [InlineData("<html>")]
+    [InlineData("<HEAD>")]
+    [InlineData("<body onload=x()>")]
+    [InlineData("<meta http-equiv=refresh content=0;url=//evil>")]
+    [InlineData("<style>*{}</style>")]
+    [InlineData("<script>alert(1)</script>")]
+    [InlineData("<iframe src=//evil>")]
+    [InlineData("<svg onload=alert(1)>")]
+    [InlineData("<img src=x onerror=alert(1)>")]
+    [InlineData("<a href=//evil>click</a>")]
+    [InlineData("<a\thref=//evil>")]
+    [InlineData("<object data=x>")]
+    [InlineData("<embed src=x>")]
+    [InlineData("<math><mi>x</mi></math>")]
+    public async Task N8_text_starting_with_markup_is_rejected(string start)
+    {
+        var result = await ValidateAsync("notes.txt", Samples.Text(start + "\nrest"));
+
+        Assert.Equal(UploadFailure.SignatureMismatch, result.Failure);
+    }
+
+    [Theory]
+    [InlineData("\uFEFF\uFEFF<html>")] // several BOMs
+    [InlineData("\u00A0\u00A0<svg>")] // no-break spaces
+    [InlineData("\u3000<script>")] // ideographic space
+    [InlineData("\u2028\u2029 \t\r\n<img src=x>")] // line and paragraph separators
+    [InlineData("\uFEFF \u00A0\uFEFF<!--")]
+    public async Task N8_markup_after_boms_and_unicode_whitespace_is_rejected(string start)
+    {
+        var result = await ValidateAsync("notes.txt", Samples.Text(start + " x"));
+
+        Assert.Equal(UploadFailure.SignatureMismatch, result.Failure);
+    }
+
+    [Theory]
+    [InlineData("<34>Dec 16 10:00:00 host sshd[1]: Accepted publickey")] // syslog priority
+    [InlineData("<")]
+    [InlineData("<a>")] // <a without whitespace
+    [InlineData("<abc> is not a tag we block")]
+    [InlineData("a,b\n<html> later in the file is fine")]
+    [InlineData("<= 5 items")]
+    public async Task N8_text_with_harmless_leading_angle_brackets_is_accepted(string text)
+    {
+        var result = await ValidateAsync("app.log", Samples.Text(text));
+
+        Assert.True(result.IsValid, $"{result.Failure}");
+    }
+
+    [Theory]
+    [InlineData("x.G\u0130F")] // Turkish dotted capital I lower-cases to i
+    [InlineData("x.\u0440ng")] // Cyrillic er
+    [InlineData("x.pn\u0261")] // Latin small script g
+    public async Task N8_extensions_with_non_ascii_characters_are_rejected(string name)
+    {
+        var content = name.EndsWith('F') ? Samples.Gif89a : Samples.Png;
+
+        var result = await ValidateAsync(name, content);
+
+        Assert.Equal(UploadFailure.TypeNotAllowed, result.Failure);
     }
 
     [Fact]
@@ -198,13 +264,13 @@ public sealed class UploadValidatorTests
     public async Task N8_empty_file_is_rejected(string name)
     {
         Assert.Equal(UploadFailure.Empty, (await ValidateAsync(name, [])).Failure);
-        Assert.Equal(UploadFailure.Empty, _validator.PreCheck(name, 0).Failure);
+        Assert.Equal(UploadFailure.Empty, _validator.PreCheck(name, 0));
     }
 
     [Fact]
     public async Task N8_exactly_10_mb_passes()
     {
-        Assert.True(_validator.PreCheck("big.png", _tenMb).IsValid);
+        Assert.Null(_validator.PreCheck("big.png", _tenMb));
         Assert.True((await ValidateAsync("big.png", Samples.Padded(Samples.Png, _tenMb))).IsValid);
         Assert.True((await ValidateAsync("big.txt", Encoding.ASCII.GetBytes(new string('a', (int)_tenMb)))).IsValid);
     }
@@ -212,7 +278,7 @@ public sealed class UploadValidatorTests
     [Fact]
     public async Task N8_10_mb_plus_1_byte_fails_as_too_large()
     {
-        Assert.Equal(UploadFailure.TooLarge, _validator.PreCheck("big.png", _tenMb + 1).Failure);
+        Assert.Equal(UploadFailure.TooLarge, _validator.PreCheck("big.png", _tenMb + 1));
         Assert.Equal(UploadFailure.TooLarge, (await ValidateAsync("big.png", Samples.Padded(Samples.Png, _tenMb + 1))).Failure);
         Assert.Equal(UploadFailure.TooLarge, (await ValidateAsync("big.txt", Encoding.ASCII.GetBytes(new string('a', (int)_tenMb + 1)))).Failure);
     }
@@ -221,7 +287,7 @@ public sealed class UploadValidatorTests
     public async Task N8_the_actual_length_is_checked_not_only_the_declared_one()
     {
         // A client that declares 1 KB but sends more is judged on what arrived.
-        Assert.True(_validator.PreCheck("big.png", 1024).IsValid);
+        Assert.Null(_validator.PreCheck("big.png", 1024));
 
         var result = await ValidateAsync("big.png", Samples.Padded(Samples.Png, _tenMb + 1));
 
@@ -268,7 +334,9 @@ public sealed class UploadValidatorTests
         var result = await _validator.ValidateAsync("a.txt", content, Ct);
 
         Assert.True(result.IsValid);
+        Assert.Same(content, result.Upload.Content);
         Assert.Equal(0, content.Position);
+        Assert.Equal(11, result.Upload.SizeBytes);
     }
 
     [Fact]

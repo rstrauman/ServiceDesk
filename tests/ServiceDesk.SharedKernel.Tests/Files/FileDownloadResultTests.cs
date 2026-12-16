@@ -32,6 +32,17 @@ public sealed class FileDownloadResultTests
         Assert.StartsWith("attachment; filename=\"", value, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("image/png", "image/png")]
+    [InlineData("text/csv; charset=utf-8", "text/csv; charset=utf-8")]
+    [InlineData("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")]
+    [InlineData("text/html", "application/octet-stream")]
+    [InlineData("image/svg+xml", "application/octet-stream")]
+    [InlineData("application/javascript", "application/octet-stream")]
+    [InlineData("image/png\r\nX-Evil: 1", "application/octet-stream")]
+    public void Only_allowlisted_content_types_are_sent_and_anything_else_is_octet_stream(string stored, string sent) =>
+        Assert.Equal(sent, new FileDownloadResult(Stream.Null, "a.bin", stored).ContentType);
+
     [Fact]
     public async Task ExecuteAsync_streams_the_file_with_download_headers_and_disposes_the_stream()
     {

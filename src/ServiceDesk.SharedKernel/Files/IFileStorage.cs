@@ -2,16 +2,16 @@ namespace ServiceDesk.SharedKernel.Files;
 
 /// <summary>
 /// Binary file storage (ARCHITECTURE §3.4). Files are addressed only by a generated <see cref="Guid"/> key, so a
-/// caller can never pass a path; the user's file name is metadata kept by the caller. Validate uploads with
-/// <see cref="UploadValidator"/> before saving them.
+/// caller can never pass a path; the user's file name is metadata kept by the caller. Only a
+/// <see cref="ValidatedUpload"/> from <see cref="UploadValidator"/> can be saved.
 /// </summary>
 public interface IFileStorage
 {
     /// <summary>
-    /// Stores <paramref name="content"/> (read from its current position to the end) under a new key. The write is
-    /// atomic: on failure or cancellation nothing is left behind. The SHA-256 is computed while streaming.
+    /// Stores the whole of <paramref name="upload"/> under a new key. The write is atomic: on failure or cancellation
+    /// nothing is left behind. The SHA-256 is computed while streaming. The caller still disposes the upload's stream.
     /// </summary>
-    Task<StoredFile> SaveAsync(Stream content, CancellationToken cancellationToken);
+    Task<StoredFile> SaveAsync(ValidatedUpload upload, CancellationToken cancellationToken);
 
     /// <summary>Opens the stored file for reading, or returns <see langword="null"/> when no file has that key.</summary>
     /// <remarks>The caller owns and disposes the returned stream.</remarks>

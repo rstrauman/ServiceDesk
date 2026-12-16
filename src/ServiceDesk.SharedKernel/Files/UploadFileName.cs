@@ -15,7 +15,7 @@ public static class UploadFileName
 
     /// <summary>
     /// Strips any client path (both <c>/</c> and <c>\</c>), removes control and invisible formatting characters
-    /// (e.g. CR, LF, NUL, right-to-left override), trims whitespace and truncates to <see cref="MaxLength"/>
+    /// (e.g. CR, LF, NUL, U+2028/U+2029, right-to-left override), trims whitespace and truncates to <see cref="MaxLength"/>
     /// characters, keeping a short extension intact. Returns an empty string when nothing is left.
     /// </summary>
     public static string Sanitize(string? fileName)
@@ -49,16 +49,26 @@ public static class UploadFileName
         return Cut(name, MaxLength - extension.Length) + extension;
     }
 
-    /// <summary>The lower-case text after the last dot, or an empty string when there is none.</summary>
+    /// <summary>
+    /// The lower-case text after the last dot, or an empty string when there is none or it is not plain ASCII
+    /// (so e.g. <c>GİF</c> can never lower-case its way onto the allowlist).
+    /// </summary>
     public static string ExtensionOf(string sanitizedFileName)
     {
         ArgumentNullException.ThrowIfNull(sanitizedFileName);
         var dot = sanitizedFileName.LastIndexOf('.');
-        return dot < 0 ? string.Empty : sanitizedFileName[(dot + 1)..].ToLowerInvariant();
+        if (dot < 0)
+        {
+            return string.Empty;
+        }
+
+        var extension = sanitizedFileName[(dot + 1)..];
+        return Ascii.IsValid(extension) ? extension.ToLowerInvariant() : string.Empty;
     }
 
     private static bool IsRemoved(char c) =>
-        char.IsControl(c) || CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.Format;
+        char.IsControl(c) || CharUnicodeInfo.GetUnicodeCategory(c)
+            is UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator;
 
     /// <summary>Cuts to <paramref name="length"/> characters without splitting a surrogate pair.</summary>
     private static string Cut(string value, int length)

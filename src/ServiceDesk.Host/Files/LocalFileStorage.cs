@@ -19,16 +19,26 @@ internal sealed class LocalFileStorage : IFileStorage
     private const UnixFileMode _ownerOnlyFile = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
     private readonly string _root;
+    private readonly long _maxFileBytes;
 
-    public LocalFileStorage(IOptions<FileStorageOptions> options)
+    public LocalFileStorage(IOptions<FileStorageOptions> options, IOptions<UploadLimits> limits)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(limits);
         _root = options.Value.RootPath ?? throw new InvalidOperationException("FileStorage:RootPath is not set.");
+        _maxFileBytes = limits.Value.MaxFileBytes;
     }
 
-    public async Task<StoredFile> SaveAsync(Stream content, CancellationToken cancellationToken)
+    /// <summary>
+    /// Defence in depth: the content must still be exactly the validated length and within
+    /// <see cref="UploadLimits.MaxFileBytes"/>; otherwise the save stops, the temp file is deleted and it throws.
+    /// </summary>
+    public async Task<StoredFile> SaveAsync(ValidatedUpload upload, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(upload);
+        var content = upload.Content;
+        var allowed = Math.Min(_maxFileBytes, upload.SizeBytes);
+        content.Position = 0;
 
         var key = Guid.NewGuid();
         var tempPath = Path.Combine(CreateDirectory(Path.Combine(_root, _tempFolder)), Guid.NewGuid().ToString("N"));
@@ -44,6 +54,12 @@ internal sealed class LocalFileStorage : IFileStorage
                     int read;
                     while ((read = await content.ReadAsync(buffer.AsMemory(0, _bufferSize), cancellationToken)) > 0)
                     {
+                        if (size + read > allowed)
+                        {
+                            throw new InvalidOperationException(
+                                "The upload is larger than validated or than Uploads:MaxFileBytes; nothing was stored.");
+                        }
+
                         hash.AppendData(buffer, 0, read);
                         await file.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
                         size += read;
@@ -56,6 +72,11 @@ internal sealed class LocalFileStorage : IFileStorage
 
                 await file.FlushAsync(cancellationToken);
                 file.Flush(flushToDisk: true);
+            }
+
+            if (size != upload.SizeBytes)
+            {
+                throw new InvalidOperationException("The upload is shorter than validated; nothing was stored.");
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -76,7 +97,7 @@ internal sealed class LocalFileStorage : IFileStorage
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            Stream stream = new FileStream(PathFor(key), FileMode.Open, FileAccess.Read, FileShare.Read, _bufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            Stream stream = new FileStream(PathFor(key), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, _bufferSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
             return Task.FromResult<Stream?>(stream);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)

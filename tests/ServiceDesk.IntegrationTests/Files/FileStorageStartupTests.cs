@@ -50,6 +50,28 @@ public sealed class FileStorageStartupTests(ProductionHostFactory production, Se
     }
 
     [Fact]
+    public void B007_startup_outside_development_fails_with_a_root_that_contains_the_content_root()
+    {
+        var contentRoot = ContentRoot();
+
+        AssertRefused(Configure(production, "Production", Path.GetPathRoot(contentRoot)!), "parent of the application's content root");
+        AssertRefused(Configure(production, "Production", System.IO.Directory.GetParent(contentRoot)!.FullName), "parent of the application's content root");
+    }
+
+    [Fact]
+    public void B007_startup_outside_development_fails_with_a_root_that_contains_wwwroot() =>
+        AssertRefused(Configure(production, "Production", System.IO.Directory.GetParent(production.WebRoot)!.FullName), "parent of wwwroot");
+
+    [Theory]
+    [InlineData(@"\\?\C:\sd-files")]
+    [InlineData(@"\\.\C:\sd-files")]
+    [InlineData(@"\\?\UNC\server\share\sd-files")]
+    [InlineData("//?/C:/sd-files")]
+    [InlineData("//./PhysicalDrive0")]
+    public void B007_startup_fails_with_a_device_path_root(string root) =>
+        AssertRefused(Configure(production, "Production", root), "device path");
+
+    [Fact]
     public async Task B007_startup_outside_development_succeeds_with_an_absolute_root_outside_the_app()
     {
         using var client = production.CreateClient();

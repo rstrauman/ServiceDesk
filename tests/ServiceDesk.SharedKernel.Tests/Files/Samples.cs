@@ -38,6 +38,52 @@ internal static class Samples
         return buffer.ToArray();
     }
 
+    /// <summary>Offset of the first central-directory header in a <see cref="RawZip"/>.</summary>
+    public const int RawZipDirectoryOffset = 30;
+
+    /// <summary>
+    /// A hand-built ZIP: a 30-byte local-header stub, one 46-byte central-directory header per name (no extra field
+    /// or comment), then the EOCD record. The overrides write deliberately wrong EOCD fields.
+    /// </summary>
+    public static byte[] RawZip(
+        IReadOnlyList<string> names,
+        int? claimedEntries = null,
+        uint? directoryOffset = null,
+        uint? directorySize = null,
+        byte[]? comment = null)
+    {
+        comment ??= [];
+        using var buffer = new MemoryStream();
+        using var writer = new BinaryWriter(buffer);
+        writer.Write(0x04034b50u);
+        writer.Write(new byte[RawZipDirectoryOffset - 4]);
+
+        foreach (var name in names)
+        {
+            var bytes = Encoding.UTF8.GetBytes(name);
+            writer.Write(0x02014b50u);
+            writer.Write(new byte[24]); // versions, flags, method, time, date, crc, sizes
+            writer.Write((ushort)bytes.Length);
+            writer.Write((ushort)0); // extra length
+            writer.Write((ushort)0); // comment length
+            writer.Write(new byte[12]); // disk start, attributes, local header offset
+            writer.Write(bytes);
+        }
+
+        var size = (uint)(buffer.Position - RawZipDirectoryOffset);
+        writer.Write(0x06054b50u);
+        writer.Write((ushort)0);
+        writer.Write((ushort)0);
+        writer.Write((ushort)(claimedEntries ?? names.Count));
+        writer.Write((ushort)(claimedEntries ?? names.Count));
+        writer.Write(directorySize ?? size);
+        writer.Write(directoryOffset ?? RawZipDirectoryOffset);
+        writer.Write((ushort)comment.Length);
+        writer.Write(comment);
+        writer.Flush();
+        return buffer.ToArray();
+    }
+
     /// <summary><paramref name="header"/> followed by zero bytes, <paramref name="length"/> bytes in total.</summary>
     public static byte[] Padded(byte[] header, long length)
     {

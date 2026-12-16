@@ -24,8 +24,9 @@ internal sealed class FileStorageOptions
 }
 
 /// <summary>
-/// The startup guard for <see cref="FileStorageOptions.RootPath"/>: it must be an absolute path that is not inside
-/// (or equal to) the content root or the web root. Messages name the setting and the reason only.
+/// The startup guard for <see cref="FileStorageOptions.RootPath"/>: it must be an absolute, non-device path that is
+/// neither inside (or equal to) nor a parent of the content root or the web root. Messages name the setting and the
+/// reason only.
 /// </summary>
 internal sealed class FileStorageOptionsValidator(IWebHostEnvironment environment) : IValidateOptions<FileStorageOptions>
 {
@@ -41,6 +42,11 @@ internal sealed class FileStorageOptionsValidator(IWebHostEnvironment environmen
             return Fail("is not set");
         }
 
+        if (IsDevicePath(root))
+        {
+            return Fail(@"must not be a device path (\\?\ or \\.\)");
+        }
+
         if (!Path.IsPathFullyQualified(root))
         {
             return Fail("must be an absolute path");
@@ -51,9 +57,22 @@ internal sealed class FileStorageOptionsValidator(IWebHostEnvironment environmen
             return Fail("must not be inside the application's content root");
         }
 
-        if (!string.IsNullOrEmpty(environment.WebRootPath) && IsInside(root, environment.WebRootPath))
+        if (IsInside(environment.ContentRootPath, root))
         {
-            return Fail("must not be inside wwwroot");
+            return Fail("must not be a parent of the application's content root");
+        }
+
+        if (!string.IsNullOrEmpty(environment.WebRootPath))
+        {
+            if (IsInside(root, environment.WebRootPath))
+            {
+                return Fail("must not be inside wwwroot");
+            }
+
+            if (IsInside(environment.WebRootPath, root))
+            {
+                return Fail("must not be a parent of wwwroot");
+            }
         }
 
         return ValidateOptionsResult.Success;
@@ -66,6 +85,13 @@ internal sealed class FileStorageOptionsValidator(IWebHostEnvironment environmen
         var parent = WithTrailingSeparator(Path.GetFullPath(folder));
         return full.StartsWith(parent, _pathComparison);
     }
+
+    /// <summary><c>\\?\</c> and <c>\\.\</c> (either slash) bypass Win32 path normalisation; refused on every OS.</summary>
+    internal static bool IsDevicePath(string path) =>
+        path.Length >= 4
+        && path[0] is '\\' or '/' && path[1] is '\\' or '/'
+        && path[2] is '?' or '.'
+        && path[3] is '\\' or '/';
 
     private static string WithTrailingSeparator(string path) =>
         Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;

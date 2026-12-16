@@ -16,6 +16,7 @@ public sealed class UploadFileNameTests
     [InlineData("a\r\nContent-Type: text/html.txt", "html.txt")]
     [InlineData("a\0b\u0007c.txt", "abc.txt")]
     [InlineData("invoice\u202Efdp.exe", "invoicefdp.exe")]
+    [InlineData("line\u2028sep\u2029para.txt", "lineseppara.txt")]
     [InlineData("  spaced name.csv  ", "spaced name.csv")]
     [InlineData("Grüße 日本.txt", "Grüße 日本.txt")]
     [InlineData(null, "")]
@@ -46,6 +47,8 @@ public sealed class UploadFileNameTests
     [InlineData("a.tar.gz", "gz")]
     [InlineData("noext", "")]
     [InlineData("trailing.", "")]
+    [InlineData("x.G\u0130F", "")]
+    [InlineData("x.\u0440ng", "")]
     public void ExtensionOf_is_the_lower_case_last_extension(string name, string expected) =>
         Assert.Equal(expected, UploadFileName.ExtensionOf(name));
 }

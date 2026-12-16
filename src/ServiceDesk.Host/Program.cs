@@ -22,6 +22,9 @@ builder.Services
 
 var app = builder.Build();
 
+// Fails here, before the host runs, if FileStorage:RootPath or the upload limits are unsafe (ARCHITECTURE §3.4).
+app.ValidateLocalFileStorage();
+
 // Also serves the built Angular app from wwwroot (ARCHITECTURE §3.1), before routing and authorization.
 app.UseServiceDeskHttp();
 

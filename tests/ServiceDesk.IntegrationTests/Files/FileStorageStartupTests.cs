@@ -125,8 +125,25 @@ public sealed class FileStorageStartupTests(ProductionHostFactory production, Se
 
         var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
 
-        Assert.Contains(Flatten(error), e => e is OptionsValidationException && e.Message.StartsWith("Uploads:", StringComparison.Ordinal));
+        var refusal = Assert.Single(Flatten(error), e => e is OptionsValidationException);
+        Assert.StartsWith("Uploads:", refusal.Message, StringComparison.Ordinal);
+        AssertRefusedBeforeTheHostRuns(refusal);
     }
+
+    /// <summary>Checked on the raw setting, before any path normalisation, so it means the same on every OS.</summary>
+    [Theory]
+    [InlineData(@"\\?\C:\sd-files", true)]
+    [InlineData(@"\\.\C:\sd-files", true)]
+    [InlineData("//?/C:/sd-files", true)]
+    [InlineData("//./PhysicalDrive0", true)]
+    [InlineData(@"\\?/mixed", true)]
+    [InlineData(@"\\server\share\sd-files", false)] // UNC: allowed if absolute on the OS
+    [InlineData("/var/lib/servicedesk", false)]
+    [InlineData(@"C:\ServiceDesk\files", false)]
+    [InlineData("//", false)]
+    [InlineData("/./x", false)]
+    public void IsDevicePath_matches_the_four_device_prefixes_on_any_os(string root, bool expected) =>
+        Assert.Equal(expected, FileStorageOptionsValidator.IsDevicePath(root));
 
     /// <summary>Paths count as inside regardless of trailing separators; case follows the OS's filesystem.</summary>
     [Fact]
@@ -166,8 +183,17 @@ public sealed class FileStorageStartupTests(ProductionHostFactory production, Se
             var refusal = Assert.Single(Flatten(error), e => e is OptionsValidationException);
             Assert.StartsWith("FileStorage:RootPath", refusal.Message, StringComparison.Ordinal);
             Assert.Contains(reason, refusal.Message, StringComparison.Ordinal);
+            AssertRefusedBeforeTheHostRuns(refusal);
         }
     }
+
+    /// <summary>
+    /// The refusal comes from <c>Program</c> (<c>ValidateLocalFileStorage</c>), before <c>app.Run()</c>. A failure inside
+    /// <c>Run</c> disposes the host as it fails, and WebApplicationFactory can then race to an ObjectDisposedException
+    /// instead of the reason (seen on the Linux CI runner).
+    /// </summary>
+    private static void AssertRefusedBeforeTheHostRuns(Exception refusal) =>
+        Assert.Contains(nameof(FileStorageExtensions.ValidateLocalFileStorage), refusal.StackTrace, StringComparison.Ordinal);
 
     private static IEnumerable<Exception> Flatten(Exception error)
     {

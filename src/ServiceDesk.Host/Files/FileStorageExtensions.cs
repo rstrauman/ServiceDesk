@@ -141,6 +141,25 @@ public static class FileStorageExtensions
         return services;
     }
 
+    /// <summary>
+    /// Validates <c>FileStorage</c> and <c>Uploads</c> right after <c>Build()</c>, before the host runs, like
+    /// <c>ProductionDatabaseGuard</c>: an unsafe root throws <see cref="OptionsValidationException"/> from
+    /// <c>Program</c> itself. <c>ValidateOnStart</c> alone only fails inside <c>app.Run()</c>, which disposes the
+    /// host as it fails; a host started by <c>WebApplicationFactory</c> can then report an
+    /// <see cref="ObjectDisposedException"/> instead of the reason.
+    /// </summary>
+    public static WebApplication ValidateLocalFileStorage(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        if (!IsOpenApiDocumentGeneration())
+        {
+            _ = app.Services.GetRequiredService<IOptions<FileStorageOptions>>().Value;
+            _ = app.Services.GetRequiredService<IOptions<UploadLimits>>().Value;
+        }
+
+        return app;
+    }
+
     private static bool IsOpenApiDocumentGeneration() =>
         Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
 }

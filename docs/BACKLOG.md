@@ -40,7 +40,7 @@ These five milestones map onto the targeted 5–7 sprints (D-006). M3 is the lar
 | B-007 | `IFileStorage` and local filesystem implementation: allowlist and signature validation, size limits, safe download helper | M | mod:infra, sec | ARCH §3.4; N-8; API §1.6 | B-001 |
 | B-008 | Design tokens (light/dark), self-hosted fonts, Material M3 theme mapping, theme toggle, three shells with responsive nav | M | mod:web, ui | DS §2–§3; SCREENS §2, §6 | B-002 |
 | B-009 | Shared UI batch 1: `sd-page-header`, `sd-status-chip`, `sd-priority-badge`, `sd-ticket-number`, `sd-empty-state`, `sd-skeleton`, `sd-problem-banner`, `sd-confirm-dialog` | M | mod:web, ui | DS §4–§6; SCREENS §5 | B-008 |
-| B-010 | Reference seeder (roles, priorities, provider settings, first admin from config) and the N-1 demo/performance data generator (dev-only) | M | mod:infra | DB §10; N-1 | B-001 |
+| B-010 | Reference-seeding framework: idempotent, ordered startup seeders with an app lock. Each schema story adds its own seed data. The N-1 generator moved to B-065 (D-046). | M | mod:infra | DB §10 | B-001 |
 
 ## M2 — Accounts & configuration
 
@@ -88,6 +88,7 @@ These five milestones map onto the targeted 5–7 sprints (D-006). M3 is the lar
 | B-045 | Concurrency conflict handling end to end (409 banner keeps the draft) | S | mod:ticketing, ui | N-10; API §1.5; SCREENS §5 | B-036 |
 | B-046 | Staff "My requests" (V-6, W-9) | S | mod:web, ui | ROLES V-6; SCREENS W-9 | B-030 |
 | B-047 | Ticket integration events (`TicketCommentAdded`, `TicketResolved`, status changes) published to the outbox | S | mod:ticketing | ARCH §3.3 | B-006, B-036 |
+| B-065 | N-1 demo and performance data generator (dev-only, `SqlBulkCopy`). Split from B-010 (D-046). | M | mod:infra | DB §10; N-1 | B-010, B-011, B-017, B-029 |
 
 ## M4 — Incidents & notifications
 
@@ -110,7 +111,7 @@ These five milestones map onto the targeted 5–7 sprints (D-006). M3 is the lar
 | B-057 | Team Lead dashboard (W-2) | M | mod:ticketing, ui | API §7; SCREENS W-2 | B-056, B-049 |
 | B-058 | Authorization matrix test suite (every role × endpoint, allowed and denied) | M | test, sec | ROLES §2 – §5 | M3 done |
 | B-059 | Lifecycle rules test suite (L-1 – L-10, I-1 – I-5) | M | test | WORKFLOWS | M4 done |
-| B-060 | Performance check at N-1 volume (N-2 targets), query-plan fixes | M | test | N-1, N-2; DB §4.3 | B-010, B-043 |
+| B-060 | Performance check at N-1 volume (N-2 targets), query-plan fixes | M | test | N-1, N-2; DB §4.3 | B-065, B-043 |
 | B-061 | E2E smoke plus axe checks in CI (`e2e-a11y` job), manual keyboard and screen-reader pass | M | mod:web, ui | N-6; DS §7; AI_WORKFLOW §8 | M3 done |
 | B-062 | Keyboard shortcuts with off switch, focus management audit (SCREENS §7) | S | mod:web, ui | SCREENS §7 | B-032 |
 | B-063 | Backup and restore runbook (N-14), deployment-neutral | S | type:chore | N-14; DB §10 | — |

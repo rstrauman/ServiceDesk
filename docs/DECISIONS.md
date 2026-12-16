@@ -50,6 +50,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-043 | N-3 initial bundle budget measured raw, not gzipped | Approved | 2026-12-14 |
 | D-044 | B-006 decisions: SharedKernel outbox plumbing (EF Core); dead outbox events kept; Dependabot security updates on | Approved | 2026-12-14 |
 | D-045 | Auth rate-limit values; DB TLS guard outside Development; custom colour check; icon sanitizer exception; budget = JS+CSS | Approved | 2026-12-15 |
+| D-046 | Split B-010: seeding framework in M1; seed data with each schema story; N-1 generator becomes B-065 (M3) | Approved | 2026-12-15 |
 
 ---
 
@@ -526,4 +527,27 @@ All other packages follow AI_WORKFLOW §11.
    - *Alternative rejected:* hand-written inline SVG components.
 6. **Bundle budget is JS + CSS.** The N-3 / D-043 500 KB budget is what Angular measures and CI enforces. Fonts are reported separately. DESIGN_SYSTEM §2.1 is clarified to match.
 7. **Critical-CSS inlining is off** in the Angular build. Its inline script conflicts with the CSP. Recorded in SECURITY §5.
+
+## D-046 — Split B-010 (reference seeder and N-1 generator)
+
+**Status:** Approved (2026-12-15) by the Product Owner, at the refinement of #10.
+
+**Problem:** B-010 (M1) was meant to seed roles, priorities, the provider settings row and the first admin, and to generate the N-1 demo data. None of those tables exist in M1. They arrive with B-011 and B-017 (M2), the M3 ticketing stories and B-024.
+
+**Decision:**
+1. **B-010 (M1)** becomes the **reference-seeding framework**:
+   - an `IReferenceSeeder` contract in SharedKernel;
+   - an ordered, idempotent startup runner in the Host, with a SQL Server application lock, that fails startup on error;
+   - `Seeding:Enabled`.
+2. **Each schema story seeds its own reference data** through the framework:
+   - roles and the first admin: B-011;
+   - priorities and categories: the M3 schema;
+   - the settings row: B-024.
+3. **The N-1 demo and performance generator** becomes a new story, **B-065 (M3, #80)**. B-060 now depends on B-065 instead of B-010.
+
+**Alternatives rejected:**
+- Moving the whole of B-010 to M3, which leaves ad-hoc seeding in M2.
+- Dropping the shared framework, which means inconsistent seeding and no protection against concurrent startup.
+
+**Note:** `IFileStorage` (B-007) and `IReferenceSeeder` are abstractions in SharedKernel, within ARCHITECTURE §2.5. Neither needs a new package reference.
 

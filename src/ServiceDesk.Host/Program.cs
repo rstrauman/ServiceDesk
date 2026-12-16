@@ -1,5 +1,6 @@
 using ServiceDesk.Configuration;
 using ServiceDesk.Directory;
+using ServiceDesk.Host.Files;
 using ServiceDesk.Host.Http;
 using ServiceDesk.Host.Outbox;
 using ServiceDesk.Host.Seeding;
@@ -12,6 +13,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddServiceDeskHttp();
 builder.Services.AddOpenApi();
 builder.Services.AddOutboxDispatcher(builder.Configuration);
+builder.Services.AddLocalFileStorage(builder.Configuration);
 builder.Services.AddReferenceSeeding(builder.Configuration);
 builder.Services
     .AddIdentityModule(builder.Configuration)
@@ -21,6 +23,9 @@ builder.Services
     .AddNotificationsModule(builder.Configuration);
 
 var app = builder.Build();
+
+// Fails here, before the host runs, if FileStorage:RootPath or the upload limits are unsafe (ARCHITECTURE §3.4).
+app.ValidateLocalFileStorage();
 
 // Also serves the built Angular app from wwwroot (ARCHITECTURE §3.1), before routing and authorization.
 app.UseServiceDeskHttp();

@@ -17,6 +17,7 @@
     <Project Path="tests/ServiceDesk.Identity.Tests/ServiceDesk.Identity.Tests.csproj" />
     <Project Path="tests/ServiceDesk.IntegrationTests/ServiceDesk.IntegrationTests.csproj" />
     <Project Path="tests/ServiceDesk.Notifications.Tests/ServiceDesk.Notifications.Tests.csproj" />
+    <Project Path="tests/ServiceDesk.SharedKernel.Tests/ServiceDesk.SharedKernel.Tests.csproj" />
     <Project Path="tests/ServiceDesk.Ticketing.Tests/ServiceDesk.Ticketing.Tests.csproj" />
   </Folder>
   <Folder Name="/Solution Items/">

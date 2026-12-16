@@ -49,6 +49,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-042 | B-004 spec amendments: SharedKernel HTTP mapping; `method-not-allowed`, `bad-request`, 32-hex `traceId` | Approved | 2026-12-14 |
 | D-043 | N-3 initial bundle budget measured raw, not gzipped | Approved | 2026-12-14 |
 | D-044 | B-006 decisions: SharedKernel outbox plumbing (EF Core); dead outbox events kept; Dependabot security updates on | Approved | 2026-12-14 |
+| D-045 | Auth rate-limit values; DB TLS guard outside Development; custom colour check; icon sanitizer exception; budget = JS+CSS | Approved | 2026-12-15 |
 
 ---
 
@@ -497,4 +498,32 @@ All other packages follow AI_WORKFLOW §11.
 2. **Dead outbox events are kept** (DATABASE §7). After max attempts an event stays unprocessed and unpurged, for manual inspection and replay. Tooling is post-MVP.
 3. **DATABASE §1 corrected:** outbox keys are the event's `uniqueidentifier`, not `bigint IDENTITY`. This matches §7.
 4. **Dependabot security updates switched on** for the repository, alongside vulnerability alerts. Routine updates still skip major versions (#3). Security fix PRs are opened regardless.
+
+## D-045 — B-005 / B-008 refinement decisions
+
+**Status:** Approved (2026-12-15) by the Product Owner, at refinement of #5 and #8.
+
+**Decisions:**
+1. **Auth rate limits, per IP, configurable** (SECURITY §5):
+
+   | Policy | Endpoints | Limit |
+   |---|---|---|
+   | `auth-login` | login | 10 per minute |
+   | `auth-email` | register, resend verification, forgot password | 10 per 15 minutes |
+   | `auth-token` | verify email, reset password, invitation lookup and accept | 20 per 15 minutes |
+
+   - *Reasoning:* generous enough for an office behind one shared IP. Account lockout (5 failures) already protects individual accounts.
+   - *Alternatives rejected:* stricter limits (5/min, 3 per hour), which would risk colleagues locking each other out; looser limits.
+2. **Production refuses to start** if `ConnectionStrings:ServiceDesk` has `TrustServerCertificate=True`. Development and tests are unaffected.
+   - *Alternative rejected:* only logging a warning.
+3. **Colour check:** a small custom npm script, `check:colors`, run from `npm run lint`, enforces "no hex colours outside the token files" (DESIGN_SYSTEM §8).
+   - *Alternative rejected:* stylelint, an extra dependency.
+
+**Amendment (2026-12-15, after the B-005 security review and the B-008 build):**
+4. **DB TLS guard extended.** The startup check also refuses `Encrypt` other than `Mandatory`/`Strict`, and it applies in **every non-Development environment**, not only Production.
+   - *Reasoning:* `Encrypt=False` sends ticket data in clear text, which is worse than an unverified certificate. A public staging site needs the same protection.
+5. **Sanitizer bypass exception.** One `bypassSecurityTrustHtml`, in `core/icons/icons.ts`, is allowed. It registers build-time Material Symbols SVG constants with `MatIconRegistry`, which accepts only `SafeHtml`. It is never used for runtime or user data. Any other bypass needs approval.
+   - *Alternative rejected:* hand-written inline SVG components.
+6. **Bundle budget is JS + CSS.** The N-3 / D-043 500 KB budget is what Angular measures and CI enforces. Fonts are reported separately. DESIGN_SYSTEM §2.1 is clarified to match.
+7. **Critical-CSS inlining is off** in the Angular build. Its inline script conflicts with the CSP. Recorded in SECURITY §5.
 

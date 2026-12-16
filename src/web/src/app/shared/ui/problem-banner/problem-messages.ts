@@ -23,7 +23,7 @@ export const NETWORK_ERROR = 'network-error';
  */
 const MESSAGES: Record<ProblemCode | typeof NETWORK_ERROR, ProblemMessage> = {
   validation: {
-    message: 'Some fields need attention. Check the highlighted fields and try again.',
+    message: 'Some fields need attention. Fix them and try again.',
     action: null,
     reference: false,
     tone: 'error',
@@ -72,9 +72,10 @@ const MESSAGES: Record<ProblemCode | typeof NETWORK_ERROR, ProblemMessage> = {
     icon: 'warning',
   },
   'invalid-transition': {
-    // The server's `detail` explains the rule when present (SCREENS §5).
+    // SCREENS §5: screens show this in an error snackbar (server `detail` when present), then
+    // refetch. No banner action; the screen refreshes on its own.
     message: "That change isn't allowed in the {subject}'s current status.",
-    action: 'reload',
+    action: null,
     reference: false,
     tone: 'error',
     icon: 'error',
@@ -154,6 +155,14 @@ export function describeProblem(problem: ProblemDetails, subject = 'ticket'): Pr
       : UNKNOWN;
   const detail = key && USES_DETAIL.has(key) ? problem.detail?.trim() : undefined;
   return { ...known, message: detail || known.message.replace('{subject}', subject) };
+}
+
+/**
+ * Just the sentence for a problem, e.g. for the `invalid-transition` snackbar (SCREENS §5), so
+ * snackbars and the banner share one wording.
+ */
+export function problemMessage(problem: ProblemDetails, subject = 'ticket'): string {
+  return describeProblem(problem, subject).message;
 }
 
 /** Every code the banner maps (for tests and documentation). */

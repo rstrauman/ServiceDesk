@@ -2,19 +2,31 @@
   @if (back) {
     <sd-page-header
       heading="Printer on floor 3 is jammed and keeps eating paper"
+      numberLabel="#1001"
       backLink="/workspace/queues/mine"
       backLabel="My tickets"
     >
-      <sd-ticket-number sdPageHeaderNumber [number]="1001" link="/workspace/tickets/1001" />
+      <sd-ticket-number
+        sdPageHeaderNumber
+        [number]="1001"
+        link="/workspace/tickets/1001"
+        ariaHideNumber
+      />
       <button sdPageHeaderActions matButton="outlined" type="button">Assign to me</button>
       <button sdPageHeaderActions matButton="filled" type="button">Reply</button>
     </sd-page-header>
   } @else {
     <sd-page-header
       heading="Printer on floor 3 is jammed and keeps eating paper"
+      numberLabel="#1001"
       [breadcrumbs]="crumbs"
     >
-      <sd-ticket-number sdPageHeaderNumber [number]="1001" link="/workspace/tickets/1001" />
+      <sd-ticket-number
+        sdPageHeaderNumber
+        [number]="1001"
+        link="/workspace/tickets/1001"
+        ariaHideNumber
+      />
       <button sdPageHeaderActions matButton="outlined" type="button">Assign to me</button>
       <button sdPageHeaderActions matButton="filled" type="button">Reply</button>
     </sd-page-header>

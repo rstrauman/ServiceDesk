@@ -42,8 +42,8 @@
   opacity: 1;
 }
 
-// Touch: no hover, so always visible, at the 40 px touch target.
-@media (hover: none), (pointer: coarse) {
+// Touch (including touchscreen laptops): always visible, at the 40 px touch target.
+@media (any-pointer: coarse), (any-hover: none) {
   .copy {
     opacity: 1;
     width: var(--sd-sys-target-touch);

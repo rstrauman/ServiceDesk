@@ -59,6 +59,29 @@ describe('TicketNumber', () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it('uses the accessible name as the tooltip, so there is no duplicate description', async () => {
+    const { fixture, button } = await render(1001, '/workspace/tickets/1001');
+    button.dispatchEvent(new FocusEvent('focus'));
+    button.dispatchEvent(new MouseEvent('mouseenter'));
+    await fixture.whenStable();
+    expect(button.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('can hide the visible number from AT while the button stays named', async () => {
+    const fixture = TestBed.createComponent(TicketNumber);
+    fixture.componentRef.setInput('number', 1001);
+    fixture.componentRef.setInput('link', '/workspace/tickets/1001');
+    const root = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+    expect(root.querySelector('.number')?.hasAttribute('aria-hidden')).toBe(false);
+    fixture.componentRef.setInput('ariaHideNumber', true);
+    await fixture.whenStable();
+    expect(root.querySelector('.number')?.getAttribute('aria-hidden')).toBe('true');
+    const button = root.querySelector('button');
+    expect(button?.closest('[aria-hidden="true"]')).toBeNull();
+    expect(button?.getAttribute('aria-label')).toBe('Copy link to ticket #1001');
+  });
+
   it('copies the absolute URL and announces it politely', async () => {
     const { button } = await render(1001, '/workspace/tickets/1001');
     button.click();

@@ -2,6 +2,7 @@ import { Clipboard } from '@angular/cdk/clipboard';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
   ChangeDetectionStrategy,
+  booleanAttribute,
   Component,
   DOCUMENT,
   computed,
@@ -33,18 +34,19 @@ export function absoluteAppUrl(document: Document, route: string): string {
  *
  * The button is always in the tab order. It is shown on hover and keyboard focus with a fine
  * pointer, and always on touch (no hover there). Copying goes through the CDK Clipboard and the
- * result is announced politely (WCAG 4.1.3).
+ * result is announced politely (WCAG 4.1.3). The tooltip repeats the accessible name, so
+ * Material adds no `aria-describedby` and the name isn't read twice.
  */
 @Component({
   selector: 'sd-ticket-number',
   imports: [MatIcon, MatTooltip],
   template: `
-    <span class="number">{{ text() }}</span>
+    <span class="number" [attr.aria-hidden]="ariaHideNumber() ? 'true' : null">{{ text() }}</span>
     <button
       type="button"
       class="copy"
       [attr.aria-label]="copyLabel()"
-      matTooltip="Copy link"
+      [matTooltip]="copyLabel()"
       (click)="copy()"
     >
       <mat-icon svgIcon="link" aria-hidden="true" />
@@ -62,6 +64,11 @@ export class TicketNumber {
   readonly kind = input<'ticket' | 'incident'>('ticket');
   /** App route of the ticket or incident, e.g. `/workspace/tickets/1001`. */
   readonly link = input.required<string>();
+  /**
+   * Hide the visible number from assistive technology when it is already announced elsewhere,
+   * e.g. in the page `h1` via `sd-page-header`'s `numberLabel`. The copy button stays named.
+   */
+  readonly ariaHideNumber = input(false, { transform: booleanAttribute });
 
   protected readonly text = computed(() => formatTicketNumber(this.kind(), this.number()));
   protected readonly copyLabel = computed(() => `Copy link to ${this.kind()} ${this.text()}`);

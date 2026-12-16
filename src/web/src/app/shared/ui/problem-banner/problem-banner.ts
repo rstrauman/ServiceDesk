@@ -21,13 +21,22 @@ const ICONS: IconSet = { error, hourglass_top: hourglassTop, warning, wifi_off: 
 
 /**
  * Problem banner (DESIGN_SYSTEM §5.2, SCREENS §5): turns an API Problem Details object into a
- * plain message and, where it helps, one action. `role="alert"`, so it is announced when shown.
+ * plain message and, where it helps, one action. `role="alert"` by default, so it is announced
+ * when shown.
  *
  * - `server-error`, network failures (`status: 0`) and unknown codes show "Reference: {traceId}"
  *   and Retry (`retry` output).
  * - `concurrency-conflict` (and other stale-data cases) offer Reload (`reload` output).
  * - `rate-limited` counts down from `retryAfter` (the `Retry-After` header, in seconds), then
  *   offers Retry.
+ * - `invalid-transition` is **not** a banner case: per SCREENS §5, screens show an error snackbar
+ *   with the server's `detail` (`problemMessage(problem, subject)`) and then refetch the ticket.
+ *   The banner still renders it (without an action) as a fallback.
+ *
+ * Announcements: an assertive alert competes with route focus (SCREENS §7), which reads the new
+ * page `h1`. For errors that are part of a page's load state, render the banner before route
+ * focus runs (in the first render), or set `live="polite"` (`role="status"`), so the heading isn't
+ * talked over. Keep the default for errors caused by a user action.
  *
  * Wiring it to HTTP errors (interceptor) is a later story.
  */
@@ -36,17 +45,22 @@ const ICONS: IconSet = { error, hourglass_top: hourglassTop, warning, wifi_off: 
   imports: [MatButton, MatIcon],
   template: `
     @if (view(); as v) {
-      <div class="banner" [class.warning]="v.tone === 'warning'" role="alert">
+      <div
+        class="banner"
+        [class.warning]="v.tone === 'warning'"
+        [attr.role]="live() === 'polite' ? 'status' : 'alert'"
+      >
         <mat-icon class="icon" [svgIcon]="v.icon" aria-hidden="true" />
         <div class="body">
           @if (countdown(); as c) {
             @if (c.remaining > 0) {
-              <!-- The ticking number is hidden from screen readers so the alert isn't re-read
-                   every second; they hear the full wait once, then "You can try again now". -->
+              <!-- The ticking seconds are hidden from screen readers so the alert isn't re-read
+                   every second. They get a static, still-true time instead, then
+                   "You can try again now". -->
               <p class="message">
-                Too many attempts. Try again in
-                <span class="tick" aria-hidden="true">{{ c.remaining }} s</span
-                ><span class="sd-visually-hidden">{{ c.total }} seconds</span>.
+                Too many attempts. Try again
+                <span class="tick" aria-hidden="true">in {{ c.remaining }} s.</span
+                ><span class="sd-visually-hidden">after {{ c.until }}</span>
               </p>
             } @else {
               <p class="message">You can try again now.</p>
@@ -78,6 +92,8 @@ export class ProblemBanner {
   readonly retryAfter = input<number | null>(null);
   /** The thing the screen is about, used in messages ("This ticket was updated…"). */
   readonly subject = input('ticket');
+  /** `assertive` → `role="alert"`; `polite` → `role="status"` (page-load states, see above). */
+  readonly live = input<'assertive' | 'polite'>('assertive');
 
   readonly retry = output<void>();
   readonly reload = output<void>();
@@ -88,11 +104,21 @@ export class ProblemBanner {
   });
 
   private readonly remaining = signal(0);
+  private readonly deadline = signal<number | null>(null);
+  private readonly timeFormat = new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 
   /** Countdown state for `rate-limited` with a usable `Retry-After`, else `null`. */
   protected readonly countdown = computed(() => {
-    const total = this.countdownTotal();
-    return total === null ? null : { total, remaining: this.remaining() };
+    const deadline = this.deadline();
+    if (this.countdownTotal() === null || deadline === null) return null;
+    return {
+      remaining: this.remaining(),
+      // Local time, hours and minutes, rounded up so "after" stays true.
+      until: this.timeFormat.format(new Date(Math.ceil(deadline / 60_000) * 60_000)),
+    };
   });
 
   private readonly countdownTotal = computed(() => {
@@ -117,6 +143,7 @@ export class ProblemBanner {
       const total = this.countdownTotal();
       if (total === null) return;
       const deadline = Date.now() + total * 1000;
+      this.deadline.set(deadline);
       const tick = () => {
         const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
         this.remaining.set(left);

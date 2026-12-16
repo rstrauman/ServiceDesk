@@ -4,7 +4,7 @@ import { axeViolations } from '../../../../testing/axe';
 import { setTheme } from '../../../../testing/shell';
 import { ProblemCode, ProblemDetails } from '../ticket-types';
 import { ProblemBanner } from './problem-banner';
-import { MAPPED_CODES, NETWORK_ERROR, describeProblem } from './problem-messages';
+import { MAPPED_CODES, NETWORK_ERROR, describeProblem, problemMessage } from './problem-messages';
 
 const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
 
@@ -29,12 +29,7 @@ const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g
 
 /** API_CONTRACTS §1.3: every code, with the expected message, action and reference. */
 const TABLE: [ProblemCode, string, 'Retry' | 'Reload' | null, boolean][] = [
-  [
-    'validation',
-    'Some fields need attention. Check the highlighted fields and try again.',
-    null,
-    false,
-  ],
+  ['validation', 'Some fields need attention. Fix them and try again.', null, false],
   ['antiforgery-failed', "Your request couldn't be verified. Try again.", 'Retry', false],
   ['unauthenticated', 'Your session expired. Sign in again to continue.', null, false],
   ['forbidden', "You don't have permission to do that.", null, false],
@@ -54,7 +49,8 @@ const TABLE: [ProblemCode, string, 'Retry' | 'Reload' | null, boolean][] = [
   [
     'invalid-transition',
     "That change isn't allowed in the ticket's current status.",
-    'Reload',
+    // SCREENS §5: a snackbar plus refetch, so the banner fallback offers no action.
+    null,
     false,
   ],
   [
@@ -149,6 +145,23 @@ describe('ProblemBanner', () => {
     ).toBe('Something went wrong on our side. Try again in a moment.');
   });
 
+  it('exports the message alone for the invalid-transition snackbar', () => {
+    const detail = 'A ticket can only move to In Progress when it has an assignee.';
+    expect(problemMessage(problem('invalid-transition', { status: 409, detail }))).toBe(detail);
+    expect(problemMessage(problem('invalid-transition', { status: 409 }), 'incident')).toBe(
+      "That change isn't allowed in the incident's current status.",
+    );
+  });
+
+  it('is an assertive alert by default and a polite status with live="polite"', async () => {
+    const { fixture, root } = await render(problem('not-found', { status: 404 }));
+    expect(root.querySelector('.banner')?.getAttribute('role')).toBe('alert');
+    fixture.componentRef.setInput('live', 'polite');
+    await fixture.whenStable();
+    expect(root.querySelector('.banner')?.getAttribute('role')).toBe('status');
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+  });
+
   it('names the subject in messages', () => {
     expect(describeProblem(problem('concurrency-conflict'), 'incident').message).toBe(
       'This incident was updated by someone else. Reload to see the latest version.',
@@ -165,19 +178,26 @@ describe('ProblemBanner', () => {
     // `whenStable()` still settles. No real waiting happens.
     const fakeClock = () => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
 
+    const hhmm = (d: Date) =>
+      new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(d);
+
     it('counts down from Retry-After, then offers Retry', async () => {
       fakeClock();
+      vi.setSystemTime(new Date(2026, 11, 16, 14, 31, 50));
       const { fixture, root, retry } = await render(problem('rate-limited', { status: 429 }), 3);
       const tick = () => text(root.querySelector('.tick'));
-      // Screen readers get the full wait once; the ticking number is aria-hidden.
+      // Screen readers get a static time that stays true (deadline 14:31:53, rounded up to the
+      // minute); the ticking seconds are aria-hidden.
       expect(root.querySelector('.tick')?.getAttribute('aria-hidden')).toBe('true');
-      expect(text(root.querySelector('.message .sd-visually-hidden'))).toBe('3 seconds');
-      expect(tick()).toBe('3 s');
+      const srText = () => text(root.querySelector('.message .sd-visually-hidden'));
+      expect(srText()).toBe(`after ${hhmm(new Date(2026, 11, 16, 14, 32))}`);
+      expect(tick()).toBe('in 3 s.');
       expect(root.querySelector('button')).toBeNull();
 
       vi.advanceTimersByTime(1000);
       await fixture.whenStable();
-      expect(tick()).toBe('2 s');
+      expect(tick()).toBe('in 2 s.');
+      expect(srText()).toBe(`after ${hhmm(new Date(2026, 11, 16, 14, 32))}`);
 
       vi.advanceTimersByTime(2000);
       await fixture.whenStable();
@@ -187,6 +207,16 @@ describe('ProblemBanner', () => {
       button?.click();
       expect(retry).toHaveBeenCalledTimes(1);
       expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('formats the deadline in local hours and minutes for long waits', async () => {
+      fakeClock();
+      vi.setSystemTime(new Date(2026, 11, 16, 9, 5, 0));
+      const { root } = await render(problem('rate-limited', { status: 429 }), 600);
+      expect(text(root.querySelector('.tick'))).toBe('in 600 s.');
+      expect(text(root.querySelector('.message .sd-visually-hidden'))).toBe(
+        `after ${hhmm(new Date(2026, 11, 16, 9, 15))}`,
+      );
     });
 
     it('stops its timer when the problem goes away', async () => {

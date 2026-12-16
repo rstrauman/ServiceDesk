@@ -13,6 +13,11 @@ export type SkeletonShape = 'row' | 'card' | 'timeline' | 'panel';
  *
  * Assistive technology gets one busy region with a visually hidden "Loading…"; the shapes are
  * `aria-hidden`. The shimmer is off under `prefers-reduced-motion`.
+ *
+ * The skeleton is itself `aria-busy` so it works anywhere. When a screen has a persistent
+ * container that the skeleton is swapped out of (a list, a panel), also put
+ * `[attr.aria-busy]="loading()"` on that container: it stays in the DOM, so AT sees the busy
+ * state end when the content arrives.
  */
 @Component({
   selector: 'sd-skeleton',

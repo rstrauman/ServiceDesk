@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
+import { axeViolations } from '../testing/axe';
 import { createAppHarness, el } from '../testing/shell';
 
 describe('app routes', () => {
@@ -28,5 +29,15 @@ describe('app routes', () => {
     const h1 = el(harness).querySelector('main h1');
     expect(h1?.textContent).toBe('Incidents');
     expect(document.activeElement).toBe(h1);
+  });
+
+  it('shows a Page not found page with landmarks for unknown URLs', async () => {
+    const harness = await createAppHarness('/no/such/page');
+    const root = el(harness);
+    expect(root.querySelector('main#main-content h1')?.textContent).toBe('Page not found');
+    expect(root.querySelector('header')).not.toBeNull();
+    expect(root.querySelector('a.sd-skip-link')).not.toBeNull();
+    expect(TestBed.inject(Title).getTitle()).toBe('Page not found · ServiceDesk');
+    expect(await axeViolations()).toEqual([]);
   });
 });

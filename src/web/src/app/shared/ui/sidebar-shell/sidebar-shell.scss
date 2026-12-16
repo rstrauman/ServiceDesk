@@ -1,6 +1,7 @@
 :host {
   display: block;
   height: 100vh;
+  height: 100dvh;
 }
 
 .container {
@@ -104,9 +105,12 @@ nav > .nav-list {
 }
 
 // --- Top bar and content ---------------------------------------------------
+// mat-sidenav-content is the scroll container here, not <html>, so the sticky top bar's
+// scroll padding lives on it (WCAG 2.4.11).
 .content {
   display: flex;
   flex-direction: column;
+  scroll-padding-top: calc(var(--sd-sys-topbar-height) + var(--sd-sys-space-2));
 }
 
 .topbar {

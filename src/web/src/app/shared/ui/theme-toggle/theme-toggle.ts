@@ -1,11 +1,9 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { ThemeService } from '../../../core/theme/theme.service';
-
-const ICONS = { system: 'brightness_auto', light: 'light_mode', dark: 'dark_mode' } as const;
 
 /**
  * Top-bar theme toggle (DESIGN_SYSTEM §3.1): cycles System → Light → Dark.
@@ -32,10 +30,8 @@ export class ThemeToggle {
   private readonly theme = inject(ThemeService);
   private readonly announcer = inject(LiveAnnouncer);
 
-  protected readonly icon = computed(() => ICONS[this.theme.preference()]);
-  protected readonly ariaLabel = computed(
-    () => `Theme: ${this.theme.label()}. Switch to ${this.theme.nextLabel()}`,
-  );
+  protected readonly icon = this.theme.icon;
+  protected readonly ariaLabel = this.theme.actionLabel;
 
   protected cycle(): void {
     this.theme.cycle();

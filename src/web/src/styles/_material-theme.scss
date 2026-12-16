@@ -73,10 +73,14 @@ html {
 }
 
 // Density (DS §2.2): comfortable (0) in the portal, compact (-2) in workspace and admin.
-.sd-density-compact {
-  @include mat.theme(
-    (
-      density: -2,
-    )
-  );
+// Compact only applies with a fine primary pointer: at -2 icon buttons shrink to 32 px and drop
+// their touch target, so touch screens keep density 0 and 40 px+ targets (SCREENS §6).
+@media (pointer: fine) {
+  .sd-density-compact {
+    @include mat.theme(
+      (
+        density: -2,
+      )
+    );
+  }
 }

@@ -59,14 +59,16 @@
       }
 
       <form class="search" role="search" (submit)="$event.preventDefault()">
-        <label class="sd-visually-hidden" for="global-search"
-          >Search tickets or jump to a number</label
+        <label class="sd-visually-hidden" for="global-search">Search or #number</label>
+        <span class="sd-visually-hidden" id="global-search-hint"
+          >Search tickets, or type a ticket number to jump to it</span
         >
         <mat-icon class="search-icon" svgIcon="search" aria-hidden="true" />
         <input
           id="global-search"
           type="search"
           placeholder="Search or #number"
+          aria-describedby="global-search-hint"
           autocomplete="off"
         />
       </form>
@@ -88,6 +90,7 @@
     routerLinkActive="active"
     ariaCurrentWhenActive="page"
     [routerLinkActiveOptions]="{ exact: !!item.exact }"
+    [attr.aria-label]="isRail() ? item.label : null"
     [matTooltip]="item.label"
     matTooltipPosition="right"
     [matTooltipDisabled]="!isRail()"

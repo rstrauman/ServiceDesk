@@ -13,6 +13,9 @@ import { filter } from 'rxjs';
  * On route change, focus moves to the page `h1` (SCREENS §7), so screen-reader users hear the new
  * page and keyboard users continue from the top of the content.
  *
+ * Scrolling is not done here: the router resets the window (portal), and the sidebar shell
+ * resets its own content scroller; the heading is focused with `preventScroll`.
+ *
  * The first navigation (page load) is skipped: focus stays at the start of the document, so the
  * skip link is the first Tab stop.
  */
@@ -41,6 +44,7 @@ export function focusMainHeading(document: Document): boolean {
   if (!heading.hasAttribute('tabindex')) {
     heading.setAttribute('tabindex', '-1');
   }
-  heading.focus();
+  // Shells reset their scroll container on navigation; don't let focus scroll it again.
+  heading.focus({ preventScroll: true });
   return true;
 }

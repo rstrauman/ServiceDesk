@@ -1,7 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { axeViolations } from '../../../testing/axe';
-import { createAppHarness, el, setTheme } from '../../../testing/shell';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { createAppHarness, el, key, setTheme } from '../../../testing/shell';
 
 describe('PortalShell', () => {
   afterEach(() => setTheme(null));
@@ -63,20 +64,53 @@ describe('PortalShell', () => {
     expect(el(harness).querySelector('.content')?.classList).toContain('form');
   });
 
-  it('opens a placeholder user menu with the collapsed phone items', async () => {
-    const harness = await createAppHarness('/portal');
-    el(harness).querySelector<HTMLButtonElement>('button[aria-label="User menu"]')?.click();
+  /** Opens the user menu the way a keyboard user does: focus, Enter (→ click on a button). */
+  async function openUserMenuByKeyboard(harness: RouterTestingHarness): Promise<HTMLElement[]> {
+    const trigger = el(harness).querySelector<HTMLButtonElement>(
+      'button[aria-label="User menu"]',
+    ) as HTMLButtonElement;
+    trigger.focus();
+    trigger.dispatchEvent(key('keydown', 'Enter', 13));
+    trigger.click(); // what a browser dispatches for Enter on a <button>; jsdom doesn't
     await harness.fixture.whenStable();
+    return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  }
 
-    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  it('≥ 600 px: the menu has only Account and Sign out, and focus lands on Account', async () => {
+    const harness = await createAppHarness('/portal', 'drawer'); // 800 px
+    const items = await openUserMenuByKeyboard(harness);
+
+    expect(items.map((i) => i.textContent?.trim())).toEqual(['Account', 'Sign out']);
+    expect((items[1] as HTMLButtonElement).disabled).toBe(true);
+    // The first *visible* item gets focus; nothing hidden is in the menu to land on.
+    expect(document.activeElement).toBe(items[0]);
+    expect(document.activeElement?.textContent?.trim()).toBe('Account');
+  });
+
+  it('< 600 px: My tickets and the theme item move into the menu', async () => {
+    const harness = await createAppHarness('/portal', 'phone'); // 360 px
+    const items = await openUserMenuByKeyboard(harness);
+
     expect(items.map((i) => i.textContent?.trim())).toEqual([
       'My tickets',
-      'Theme: System',
+      'Theme: System. Switch to Light',
       'Account',
       'Sign out',
     ]);
-    expect(items[0].classList).toContain('compact-only');
-    expect((items[3] as HTMLButtonElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(items[0]);
+    expect(items[1].querySelector('mat-icon')?.getAttribute('data-mat-icon-name')).toBe(
+      'brightness_auto',
+    );
+
+    // Arrow keys walk the visible items.
+    items[0].dispatchEvent(key('keydown', 'ArrowDown', 40));
+    await harness.fixture.whenStable();
+    expect(document.activeElement).toBe(items[1]);
+  });
+
+  it('has no axe violations with the user menu open', async () => {
+    const harness = await createAppHarness('/portal', 'phone');
+    await openUserMenuByKeyboard(harness);
 
     // CDK renders popups in an overlay container at the end of <body>, outside the landmarks,
     // by design; `region` is therefore off for the open menu panel only.

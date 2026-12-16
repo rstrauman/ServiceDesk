@@ -14,6 +14,13 @@ const LABELS: Record<ThemePreference, string> = {
   dark: 'Dark',
 };
 
+/** Material Symbols name for each preference (registered in SHELL_ICONS). */
+const ICONS: Record<ThemePreference, string> = {
+  system: 'brightness_auto',
+  light: 'light_mode',
+  dark: 'dark_mode',
+};
+
 /** Current theme preference as a signal; the toggle and Account screen both use it. */
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
@@ -26,6 +33,9 @@ export class ThemeService {
   readonly label = computed(() => LABELS[this.current()]);
   readonly next = computed(() => nextThemePreference(this.current()));
   readonly nextLabel = computed(() => LABELS[this.next()]);
+  readonly icon = computed(() => ICONS[this.current()]);
+  /** Accessible name for theme controls: the current theme and what activating does next. */
+  readonly actionLabel = computed(() => `Theme: ${this.label()}. Switch to ${this.nextLabel()}`);
 
   constructor() {
     applyThemePreference(this.document.documentElement, this.current());

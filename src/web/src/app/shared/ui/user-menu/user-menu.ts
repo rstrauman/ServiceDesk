@@ -1,10 +1,13 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
 import { RouterLink } from '@angular/router';
+import { map } from 'rxjs';
 import { ThemeService } from '../../../core/theme/theme.service';
 
 export interface MenuLink {
@@ -13,12 +16,16 @@ export interface MenuLink {
   readonly icon: string;
 }
 
+/** Below 600 px (SCREENS §6 "Compact") the portal nav collapses into the user menu. */
+export const COMPACT_QUERY = '(max-width: 599.98px)';
+
 /**
  * User menu — a static placeholder until auth arrives (B-012): no name, no area switcher,
  * and "Sign out" is disabled.
  *
- * `compactLinks` and `compactThemeItem` are only shown below 600 px, where the portal nav
- * collapses into this menu (SCREENS §2).
+ * `compactLinks` and `compactThemeItem` are only *rendered* below 600 px. They must not merely be
+ * hidden with CSS: MatMenu's key manager would still focus them on open and land on them with
+ * arrow keys, Home and typeahead.
  */
 @Component({
   selector: 'app-user-menu',
@@ -34,17 +41,19 @@ export interface MenuLink {
       <mat-icon svgIcon="account_circle" aria-hidden="true" />
     </button>
     <mat-menu #menu="matMenu" xPosition="before">
-      @for (item of compactLinks(); track item.link) {
-        <a mat-menu-item class="compact-only" [routerLink]="item.link">
-          <mat-icon [svgIcon]="item.icon" aria-hidden="true" />
-          <span>{{ item.label }}</span>
-        </a>
-      }
-      @if (compactThemeItem()) {
-        <button mat-menu-item type="button" class="compact-only" (click)="cycleTheme()">
-          <mat-icon svgIcon="brightness_auto" aria-hidden="true" />
-          <span>Theme: {{ theme.label() }}</span>
-        </button>
+      @if (compact()) {
+        @for (item of compactLinks(); track item.link) {
+          <a mat-menu-item [routerLink]="item.link">
+            <mat-icon [svgIcon]="item.icon" aria-hidden="true" />
+            <span>{{ item.label }}</span>
+          </a>
+        }
+        @if (compactThemeItem()) {
+          <button mat-menu-item type="button" (click)="cycleTheme()">
+            <mat-icon [svgIcon]="theme.icon()" aria-hidden="true" />
+            <span>{{ theme.actionLabel() }}</span>
+          </button>
+        }
       }
       @if (accountLink(); as link) {
         <a mat-menu-item [routerLink]="link">
@@ -58,13 +67,6 @@ export interface MenuLink {
       </button>
     </mat-menu>
   `,
-  styles: `
-    @media (min-width: 600px) {
-      .compact-only {
-        display: none;
-      }
-    }
-  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UserMenu {
@@ -74,6 +76,13 @@ export class UserMenu {
   readonly accountLink = input<string | null>(null);
   readonly compactLinks = input<readonly MenuLink[]>([]);
   readonly compactThemeItem = input(false);
+
+  protected readonly compact = toSignal(
+    inject(BreakpointObserver)
+      .observe(COMPACT_QUERY)
+      .pipe(map((state) => state.matches)),
+    { initialValue: false },
+  );
 
   protected cycleTheme(): void {
     this.theme.cycle();

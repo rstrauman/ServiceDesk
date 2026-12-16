@@ -74,7 +74,11 @@ describe.each(AREAS)('$area shell', ({ area, url, nav, labels }) => {
   it('has a search box, theme toggle and user menu in the top bar', async () => {
     const header = el(await createAppHarness(url, 'full')).querySelector('header') as HTMLElement;
     const input = header.querySelector<HTMLInputElement>('form[role="search"] input');
-    expect(input?.labels?.[0]?.textContent).toBe('Search tickets or jump to a number');
+    // The accessible name starts with the visible placeholder (WCAG 2.5.3); the hint explains it.
+    expect(input?.labels?.[0]?.textContent).toBe('Search or #number');
+    expect(input?.placeholder).toBe('Search or #number');
+    const hint = header.querySelector(`#${input?.getAttribute('aria-describedby')}`);
+    expect(hint?.textContent).toBe('Search tickets, or type a ticket number to jump to it');
     expect(header.querySelector('app-theme-toggle button')).not.toBeNull();
     expect(header.querySelector('button[aria-label="User menu"]')).not.toBeNull();
   });
@@ -101,6 +105,12 @@ describe.each(AREAS)('$area shell', ({ area, url, nav, labels }) => {
     const label = el(harness).querySelector('.nav-link span') as HTMLElement;
     expect(label.classList).toContain('sd-visually-hidden');
     expect(label.textContent).toBe('Dashboard');
+
+    // The tooltip repeats the name, so the link carries it as aria-label and Material skips
+    // adding the tooltip as a duplicate aria-describedby.
+    const link = el(harness).querySelector('.nav-link') as HTMLElement;
+    expect(link.getAttribute('aria-label')).toBe('Dashboard');
+    expect(link.hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('< 1024 px: drawer opened by a button, closed by Escape and by navigating', async () => {
@@ -129,6 +139,19 @@ describe.each(AREAS)('$area shell', ({ area, url, nav, labels }) => {
     el(harness).querySelectorAll<HTMLAnchorElement>('nav a.nav-link')[1].click();
     await harness.fixture.whenStable();
     expect(sidenav.opened).toBe(false);
+  });
+
+  it('resets the content scroller to the top on navigation, then focuses the h1', async () => {
+    const harness = await createAppHarness(url, 'full');
+    const scrollerEl = el(harness).querySelector('mat-sidenav-content') as HTMLElement;
+    scrollerEl.scrollTop = 500;
+
+    const target = flatten(nav)[1];
+    await harness.navigateByUrl(target.link);
+    await harness.fixture.whenStable();
+
+    expect(scrollerEl.scrollTop).toBe(0);
+    expect(document.activeElement?.textContent).toBe(target.label);
   });
 
   it('uses compact (-2) Material density', async () => {

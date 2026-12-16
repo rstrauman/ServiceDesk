@@ -1,5 +1,5 @@
 import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
-import { provideRouter, TitleStrategy } from '@angular/router';
+import { provideRouter, TitleStrategy, withInMemoryScrolling } from '@angular/router';
 import { routes } from './app.routes';
 import { provideRouteFocus } from './core/a11y/route-focus';
 import { PageTitleStrategy } from './core/routing/page-title-strategy';
@@ -7,7 +7,8 @@ import { PageTitleStrategy } from './core/routing/page-title-strategy';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    // Portal: the window scrolls. New pages start at the top; Back restores the position.
+    provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
     { provide: TitleStrategy, useClass: PageTitleStrategy },
     provideRouteFocus(),
   ],

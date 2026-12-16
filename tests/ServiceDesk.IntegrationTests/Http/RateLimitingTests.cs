@@ -64,6 +64,25 @@ public sealed class RateLimitingTests
         Assert.Equal(StatusCodes.Status204NoContent, await GetFromAsync(server, "10.0.0.2"));
     }
 
+    [Theory]
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:2:ffff:eeee:dddd:5", true)] // same /64
+    [InlineData("::ffff:10.0.0.7", "10.0.0.7", true)] // IPv4-mapped equals its IPv4 form
+    [InlineData("2001:db8:1:2::1", "2001:db8:1:3::1", false)] // different /64
+    [InlineData("10.0.0.7", "10.0.0.8", false)]
+    public async Task B005_ipv6_clients_are_partitioned_by_64_prefix(string first, string second, bool shareBudget)
+    {
+        await using var host = await StartAsync();
+        var server = (TestServer)host.Services.GetRequiredService<IServer>();
+
+        for (var i = 0; i < 10; i++)
+        {
+            Assert.Equal(StatusCodes.Status204NoContent, await GetFromAsync(server, first));
+        }
+
+        var expected = shareBudget ? StatusCodes.Status429TooManyRequests : StatusCodes.Status204NoContent;
+        Assert.Equal(expected, await GetFromAsync(server, second));
+    }
+
     [Fact]
     public async Task B005_limits_are_configurable()
     {

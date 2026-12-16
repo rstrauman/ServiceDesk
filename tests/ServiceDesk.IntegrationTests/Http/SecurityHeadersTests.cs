@@ -26,6 +26,21 @@ public sealed class SecurityHeadersTests(ProductionHostFactory production, Servi
         Assert.Equal("max-age=31536000", SecurityHeadersAssert.Hsts(response));
     }
 
+    [Theory]
+    [InlineData("https://localhost")]
+    [InlineData("https://127.0.0.1")]
+    [InlineData("https://[::1]")]
+    public async Task B005_no_hsts_for_loopback_hosts(string baseAddress)
+    {
+        using var client = production.CreateClient(new() { BaseAddress = new Uri(baseAddress) });
+
+        using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        SecurityHeadersAssert.Present(response);
+        Assert.Null(SecurityHeadersAssert.Hsts(response));
+    }
+
     [Fact]
     public async Task B005_development_sends_security_headers_but_no_hsts_even_over_https()
     {

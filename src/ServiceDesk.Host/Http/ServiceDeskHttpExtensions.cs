@@ -80,9 +80,9 @@ public static class ServiceDeskHttpExtensions
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        if (app.Environment.IsProduction())
+        if (!app.Environment.IsDevelopment())
         {
-            ProductionDatabaseGuard.Validate(app.Configuration);
+            ProductionDatabaseGuard.Validate(app.Configuration, app.Environment.EnvironmentName);
         }
 
         var sendHsts = !app.Environment.IsDevelopment();

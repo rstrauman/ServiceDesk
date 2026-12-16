@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.Extensions.Primitives;
 using ServiceDesk.SharedKernel.Http;
 
 namespace ServiceDesk.Host.Http;
@@ -68,8 +69,9 @@ internal sealed class AntiforgeryMiddleware(RequestDelegate next, IAntiforgery a
             return;
         }
 
-        // Header only: a form field token is never accepted, and a multipart body is not read just to fail.
-        if (!context.Request.Headers.ContainsKey(Xsrf.HeaderName) || !await antiforgery.IsRequestValidAsync(context))
+        // Header only, and not empty: with no header value the framework would read the form (up to 51 MB of
+        // multipart) and accept a form-field token. Rejected here before any body is read.
+        if (StringValues.IsNullOrEmpty(context.Request.Headers[Xsrf.HeaderName]) || !await antiforgery.IsRequestValidAsync(context))
         {
             issuer.Reissue(context);
             await ApiProblem.Create(ProblemCodes.AntiforgeryFailed).ExecuteAsync(context);

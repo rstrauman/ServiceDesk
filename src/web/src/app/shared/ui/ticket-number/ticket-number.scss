@@ -1,0 +1,52 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sd-sys-space-1);
+}
+
+// Display font (DS §2.1); size comes from the context (list row, page header).
+.number {
+  font-family: var(--sd-sys-font-display);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.copy {
+  display: inline-grid;
+  place-items: center;
+  width: var(--sd-sys-target-min);
+  height: var(--sd-sys-target-min);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sd-sys-radius-sm);
+  background: transparent;
+  color: var(--sd-sys-on-surface-muted);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--sd-sys-motion-duration-short) var(--sd-sys-motion-easing-standard);
+
+  &:hover {
+    background: var(--sd-sys-hover-overlay);
+    color: var(--sd-sys-on-surface);
+  }
+
+  mat-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+
+// Shown on hover or focus; it stays focusable while hidden, so keyboard users reveal it by Tab.
+:host(:hover) .copy,
+:host(:focus-within) .copy {
+  opacity: 1;
+}
+
+// Touch: no hover, so always visible, at the 40 px touch target.
+@media (hover: none), (pointer: coarse) {
+  .copy {
+    opacity: 1;
+    width: var(--sd-sys-target-touch);
+    height: var(--sd-sys-target-touch);
+  }
+}

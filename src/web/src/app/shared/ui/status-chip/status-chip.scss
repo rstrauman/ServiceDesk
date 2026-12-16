@@ -1,0 +1,40 @@
+// Status chip (DS §4): text on a tinted background, fully rounded.
+:host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sd-sys-space-1);
+  max-width: 100%;
+  min-height: var(--sd-sys-target-min);
+  padding: 0 var(--sd-sys-space-2);
+  border-radius: var(--sd-sys-radius-full);
+  box-sizing: border-box;
+  vertical-align: middle;
+  font: var(--sd-sys-type-label);
+  color: var(--sd-tone-fg);
+  background: var(--sd-tone-bg);
+}
+
+.icon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.label {
+  // Never truncated: the label carries the meaning. Long requester wording wraps (WCAG 1.4.10).
+  overflow-wrap: anywhere;
+}
+
+@each $tone in new, open, in-progress, waiting, resolved, closed {
+  :host(.tone-#{$tone}) {
+    --sd-tone-fg: var(--sd-sys-status-#{$tone}-fg);
+    --sd-tone-bg: var(--sd-sys-status-#{$tone}-bg);
+  }
+}
+
+// Windows High Contrast: backgrounds disappear, so keep the chip's outline.
+@media (forced-colors: active) {
+  :host {
+    border: 1px solid CanvasText;
+  }
+}

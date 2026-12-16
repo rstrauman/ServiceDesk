@@ -1,0 +1,112 @@
+:host {
+  display: block;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sd-sys-space-3);
+}
+
+.item {
+  display: flex;
+  gap: var(--sd-sys-space-3);
+}
+
+.row {
+  align-items: center;
+  padding: var(--sd-sys-space-3) 0;
+  border-bottom: var(--sd-sys-border-width) solid var(--sd-sys-border);
+}
+
+.card {
+  flex-direction: column;
+  gap: var(--sd-sys-space-2);
+  padding: var(--sd-sys-space-4);
+  border: var(--sd-sys-border-width) solid var(--sd-sys-border);
+  border-radius: var(--sd-sys-radius-md);
+}
+
+.panel {
+  justify-content: space-between;
+  padding: var(--sd-sys-space-2) 0;
+}
+
+.lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sd-sys-space-2);
+  min-width: 0;
+}
+
+// One block. The shimmer is a moving gradient; its speed derives from the motion tokens, which
+// are 0 under reduced motion, and the media query below removes it outright.
+.bone {
+  display: block;
+  height: var(--sd-sys-space-3);
+  border-radius: var(--sd-sys-radius-sm);
+  background: linear-gradient(
+      90deg,
+      transparent 0%,
+      var(--sd-sys-skeleton-shine) 50%,
+      transparent 100%
+    )
+    no-repeat var(--sd-sys-skeleton);
+  background-size: 50% 100%;
+  animation: sd-shimmer calc(var(--sd-sys-motion-duration-long) * 4)
+    var(--sd-sys-motion-easing-standard) infinite;
+}
+
+.dot {
+  flex: none;
+  width: var(--sd-sys-space-5);
+  height: var(--sd-sys-space-5);
+  border-radius: var(--sd-sys-radius-full);
+}
+
+.avatar {
+  flex: none;
+  width: var(--sd-sys-space-6);
+  height: var(--sd-sys-space-6);
+  border-radius: var(--sd-sys-radius-full);
+}
+
+.pill {
+  flex: none;
+  width: var(--sd-sys-space-8);
+  height: var(--sd-sys-space-5);
+  border-radius: var(--sd-sys-radius-full);
+}
+
+.block {
+  height: var(--sd-sys-space-8);
+}
+
+.w-40 {
+  width: 40%;
+}
+
+.w-60 {
+  width: 60%;
+}
+
+.w-90 {
+  width: 90%;
+}
+
+@keyframes sd-shimmer {
+  from {
+    background-position: -100% 0;
+  }
+
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bone {
+    animation: none;
+  }
+}

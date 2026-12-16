@@ -1,0 +1,89 @@
+:host {
+  display: block;
+  margin-bottom: var(--sd-sys-space-5);
+}
+
+// Wraps at 360 px: actions drop below the title, long titles break anywhere.
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sd-sys-space-2) var(--sd-sys-space-4);
+}
+
+.title {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sd-sys-space-1) var(--sd-sys-space-3);
+  min-width: 0;
+  // The projected number inherits the title size (DS §2.1 "ticket number + title").
+  font: var(--sd-sys-type-title-lg);
+}
+
+// The shell's global `main h1` rule sets the display-font type scale (portal vs workspace).
+h1 {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--sd-sys-font-display);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sd-sys-space-2);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 var(--sd-sys-space-2);
+  padding: 0;
+  list-style: none;
+  font: var(--sd-sys-type-label);
+  color: var(--sd-sys-on-surface-muted);
+}
+
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.crumbs a,
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sd-sys-target-min);
+}
+
+.sep {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.back {
+  gap: var(--sd-sys-space-1);
+  margin-bottom: var(--sd-sys-space-2);
+  font: var(--sd-sys-type-label);
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  mat-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}

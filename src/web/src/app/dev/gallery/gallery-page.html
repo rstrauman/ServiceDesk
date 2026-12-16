@@ -1,0 +1,117 @@
+<main id="main-content" [class.frame-360]="frame">
+  @if (back) {
+    <sd-page-header
+      heading="Printer on floor 3 is jammed and keeps eating paper"
+      numberLabel="#1001"
+      backLink="/workspace/queues/mine"
+      backLabel="My tickets"
+    >
+      <sd-ticket-number
+        sdPageHeaderNumber
+        [number]="1001"
+        link="/workspace/tickets/1001"
+        ariaHideNumber
+      />
+      <button sdPageHeaderActions matButton="outlined" type="button">Assign to me</button>
+      <button sdPageHeaderActions matButton="filled" type="button">Reply</button>
+    </sd-page-header>
+  } @else {
+    <sd-page-header
+      heading="Printer on floor 3 is jammed and keeps eating paper"
+      numberLabel="#1001"
+      [breadcrumbs]="crumbs"
+    >
+      <sd-ticket-number
+        sdPageHeaderNumber
+        [number]="1001"
+        link="/workspace/tickets/1001"
+        ariaHideNumber
+      />
+      <button sdPageHeaderActions matButton="outlined" type="button">Assign to me</button>
+      <button sdPageHeaderActions matButton="filled" type="button">Reply</button>
+    </sd-page-header>
+  }
+
+  <section aria-labelledby="g-status">
+    <h2 id="g-status">Status chips</h2>
+    <p class="caption">Staff</p>
+    <div class="row">
+      @for (s of statuses; track s) {
+        <sd-status-chip [status]="s" />
+      }
+    </div>
+    <p class="caption">Requester</p>
+    <div class="row">
+      @for (c of requesterCases; track $index) {
+        <sd-status-chip
+          [status]="c.status"
+          [waitingReason]="c.waitingReason ?? null"
+          [closureReason]="c.closureReason ?? null"
+          requester
+        />
+      }
+    </div>
+    <p class="caption">Incidents</p>
+    <div class="row">
+      @for (s of incidentStatuses; track s) {
+        <sd-status-chip [status]="s" kind="incident" />
+      }
+    </div>
+  </section>
+
+  <section aria-labelledby="g-priority">
+    <h2 id="g-priority">Priority badges</h2>
+    <div class="row">
+      @for (p of priorities; track p.name) {
+        <sd-priority-badge [priority]="p" />
+      }
+    </div>
+  </section>
+
+  <section aria-labelledby="g-number">
+    <h2 id="g-number">Ticket numbers</h2>
+    <div class="row">
+      <sd-ticket-number [number]="1001" link="/workspace/tickets/1001" />
+      <sd-ticket-number [number]="12" kind="incident" link="/workspace/incidents/12" />
+    </div>
+  </section>
+
+  <section aria-labelledby="g-problem">
+    <h2 id="g-problem">Problem banners</h2>
+    <div class="stack">
+      @for (p of problems; track $index) {
+        <sd-problem-banner [problem]="p.problem" [retryAfter]="p.retryAfter ?? null" />
+      }
+    </div>
+  </section>
+
+  <section aria-labelledby="g-confirm">
+    <h2 id="g-confirm">Confirm dialog</h2>
+    <div class="row">
+      <button matButton="outlined" type="button" (click)="openConfirm(true)">
+        Withdraw ticket…
+      </button>
+      <button matButton="outlined" type="button" (click)="openConfirm(false)">
+        Resolve 5 tickets…
+      </button>
+      <span>Last result: {{ lastResult() }}</span>
+    </div>
+  </section>
+
+  <section aria-labelledby="g-empty">
+    <h2 id="g-empty">Empty state</h2>
+    <sd-empty-state message="This queue is clear.">
+      <button matButton="outlined" type="button">New ticket</button>
+    </sd-empty-state>
+  </section>
+
+  <section aria-labelledby="g-skeleton">
+    <h2 id="g-skeleton">Skeletons</h2>
+    <div class="grid">
+      <sd-skeleton shape="row" [count]="2" />
+      <sd-skeleton shape="card" [count]="1" />
+      <sd-skeleton shape="timeline" [count]="2" />
+      <sd-skeleton shape="panel" [count]="3" />
+    </div>
+  </section>
+</main>

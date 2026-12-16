@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
 
 namespace ServiceDesk.IntegrationTests.Http;
 
@@ -66,6 +68,16 @@ public sealed class KestrelBodyLimitTests : IAsyncLifetime
 
         await ProblemAssert.IsProblemAsync(response, HttpStatusCode.RequestEntityTooLarge, "payload-too-large");
         ProblemAssert.HasNoStore(response);
+    }
+
+    [Fact]
+    public async Task B005_oversized_chunked_body_is_logged_at_information_not_error()
+    {
+        using var response = await PostChunkedAsync("/api/test/body", "application/octet-stream", new byte[_overOneMegabyte]);
+
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, response.StatusCode);
+        Assert.DoesNotContain(_host.Logs.Entries, e => e.Level >= LogLevel.Warning && e.Exception is BadHttpRequestException);
+        Assert.Contains(_host.Logs.Entries, e => e.Level == LogLevel.Information && e.Exception is BadHttpRequestException);
     }
 
     private async Task<HttpResponseMessage> PostChunkedAsync(string path, string contentType, byte[] body)

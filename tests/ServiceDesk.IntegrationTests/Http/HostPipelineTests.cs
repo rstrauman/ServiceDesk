@@ -73,7 +73,7 @@ public sealed class HostPipelineTests(ServiceDeskFactory factory) : IClassFixtur
     [InlineData("multipart/form-data; boundary=x", _oneMegabyte + 1, HttpStatusCode.RequestEntityTooLarge)]
     public async Task N11_api_request_body_limits(string contentType, int size, HttpStatusCode expected)
     {
-        using var client = factory.CreateClient();
+        using var client = factory.CreateDefaultClient(new XsrfHandler());
         using var content = new ByteArrayContent(new byte[size]);
         content.Headers.ContentType = MediaTypeHeaderValue.Parse(contentType);
 

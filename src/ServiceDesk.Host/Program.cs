@@ -20,11 +20,8 @@ builder.Services
 
 var app = builder.Build();
 
+// Also serves the built Angular app from wwwroot (ARCHITECTURE §3.1), before routing and authorization.
 app.UseServiceDeskHttp();
-
-// Serves the built Angular app from wwwroot (ARCHITECTURE §3.1). After routing is fine: the
-// SPA fallback below uses a non-file pattern, so requests for files reach this middleware.
-app.UseStaticFiles();
 
 if (app.Environment.IsDevelopment())
 {
@@ -42,7 +39,8 @@ api.MapNotificationsEndpoints();
 // non-file path falls back to index.html so client routes survive a reload.
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallback("/openapi/{**path}", () => Results.NotFound());
-app.MapFallbackToFile("index.html");
+// The SPA shell never needs a session: email links open it before sign-in (SECURITY §1).
+app.MapFallbackToFile("index.html").AllowAnonymous();
 
 app.Run();
 

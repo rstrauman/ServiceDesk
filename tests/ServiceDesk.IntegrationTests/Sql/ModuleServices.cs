@@ -43,4 +43,14 @@ internal static class TestDefaults
     internal static void DisableStartupMigrations() =>
 #pragma warning restore CA2255
         Environment.SetEnvironmentVariable("Database__MigrateAtStartup", "false");
+
+    /// <summary>
+    /// Reference seeding is off for every test host too, for the same reason: modules register real seeders (B-011),
+    /// which would write to the developer's database. <c>SeedingHostFactory</c> turns it back on for its test database.
+    /// </summary>
+    [ModuleInitializer]
+#pragma warning disable CA2255 // See above.
+    internal static void DisableReferenceSeeding() =>
+#pragma warning restore CA2255
+        Environment.SetEnvironmentVariable("Seeding__Enabled", "false");
 }

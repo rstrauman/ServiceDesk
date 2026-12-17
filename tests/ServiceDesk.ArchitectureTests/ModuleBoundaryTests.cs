@@ -14,6 +14,7 @@ public sealed class ModuleBoundaryTests
         var otherContracts = Modules.ContractsNamespace(other);
         var forbidden = Modules.All[other].GetTypes()
             .Where(t => !Modules.IsInNamespace(t, otherContracts))
+            .Where(t => !Modules.IsSharedCompilerGenerated(t))
             .Select(t => t.FullName!)
             .ToArray();
 

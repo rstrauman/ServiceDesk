@@ -1,0 +1,107 @@
+using System.Data;
+using System.Data.Common;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using ServiceDesk.Identity.Domain;
+using ServiceDesk.Identity.Infrastructure;
+using ServiceDesk.SharedKernel.Persistence;
+
+namespace ServiceDesk.Identity.Tests;
+
+internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+{
+    public static readonly DateTimeOffset Now = new(2026, 12, 17, 9, 30, 15, 123, TimeSpan.Zero);
+
+    public FixedTimeProvider()
+        : this(Now)
+    {
+    }
+
+    public override DateTimeOffset GetUtcNow() => now;
+}
+
+internal static class TestContexts
+{
+    /// <summary>A SQL Server context that never connects unless a test intercepts its commands.</summary>
+    public static IdentityDbContext Create(params IInterceptor[] interceptors) =>
+        new(new DbContextOptionsBuilder<IdentityDbContext>()
+            .UseSqlServer("Server=unused.invalid;Database=unused", sql => sql.UseCompatibilityLevel(170))
+            .AddInterceptors(interceptors)
+            .Options);
+}
+
+/// <summary>
+/// Configures the module's context the way the Host does, but on a server that does not exist: enough to build
+/// Identity's services and the model, never to touch a database.
+/// </summary>
+internal sealed class OfflineDatabaseProvider : IModuleDatabaseProvider
+{
+    public void Configure(DbContextOptionsBuilder options, string schema) =>
+        options.UseSqlServer("Server=unused.invalid;Database=unused", sql => sql.UseCompatibilityLevel(170));
+}
+
+internal static class IdentityServices
+{
+    /// <summary>The Identity module as the Host registers it, without a database.</summary>
+    public static ServiceProvider Build(IConfiguration? configuration = null)
+    {
+        configuration ??= new ConfigurationBuilder().Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(configuration); // Every host registers its configuration; the first-admin seeder reads it.
+        services.AddSingleton<IModuleDatabaseProvider, OfflineDatabaseProvider>();
+        services.AddIdentityModule(configuration);
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+    }
+
+    public static async Task<IdentityResult> ValidatePasswordAsync(this UserManager<User> users, string password)
+    {
+        var user = User.CreateStaff("someone@example.test", "Someone", new FixedTimeProvider());
+        var errors = new List<IdentityError>();
+        foreach (var validator in users.PasswordValidators)
+        {
+            errors.AddRange((await validator.ValidateAsync(users, user, password)).Errors);
+        }
+
+        return errors.Count == 0 ? IdentityResult.Success : IdentityResult.Failed([.. errors]);
+    }
+}
+
+/// <summary>
+/// Records every command EF Core sends to SQL Server, with its parameter values, and answers it without a server:
+/// the connection is never opened, and each command gets a one-row result holding the generated key. What it
+/// records is exactly what would reach the database.
+/// </summary>
+internal sealed class CapturingInterceptor(Type keyType) : DbCommandInterceptor, IDbConnectionInterceptor
+{
+    private long _nextKey = 1;
+
+    public List<CapturedCommand> Commands { get; } = [];
+
+    public InterceptionResult ConnectionOpening(DbConnection connection, ConnectionEventData eventData, InterceptionResult result) =>
+        InterceptionResult.Suppress();
+
+    public ValueTask<InterceptionResult> ConnectionOpeningAsync(DbConnection connection, ConnectionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult(InterceptionResult.Suppress());
+
+    public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result) =>
+        InterceptionResult<DbDataReader>.SuppressWithResult(Capture(command));
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default) =>
+        ValueTask.FromResult(InterceptionResult<DbDataReader>.SuppressWithResult(Capture(command)));
+
+    private DataTableReader Capture(DbCommand command)
+    {
+        Commands.Add(new CapturedCommand(command.CommandText, [.. command.Parameters.Cast<DbParameter>().Select(p => p.Value)]));
+
+        using var table = new DataTable();
+        table.Columns.Add("Id", keyType);
+        table.Rows.Add(Convert.ChangeType(_nextKey++, keyType, System.Globalization.CultureInfo.InvariantCulture));
+        return table.CreateDataReader();
+    }
+}
+
+internal sealed record CapturedCommand(string Sql, IReadOnlyList<object?> Values);

@@ -1,0 +1,46 @@
+using System.Runtime.CompilerServices;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
+using ServiceDesk.Host;
+using ServiceDesk.Host.Outbox;
+using ServiceDesk.Host.Persistence;
+
+namespace ServiceDesk.IntegrationTests.Sql;
+
+/// <summary>The modules and persistence plumbing exactly as Program registers them, without starting a host.</summary>
+internal static class ModuleServices
+{
+    /// <summary>A provider with every module (scoped DbContexts, contracts) on <paramref name="connectionString"/>.</summary>
+    public static ServiceProvider Build(string connectionString)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:ServiceDesk"] = connectionString })
+            .Build();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(configuration);
+        services.AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = Environments.Development });
+        services.AddOutboxDispatcher(configuration); // The outbox signal, for modules registered with useOutbox.
+        services.AddServiceDeskDatabase(configuration);
+        services.AddServiceDeskModules(configuration);
+        return services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+    }
+}
+
+/// <summary>Process-wide test defaults, set before any test host is built.</summary>
+internal static class TestDefaults
+{
+    /// <summary>
+    /// Test hosts run Program in Development, where startup migrations default to on. They would migrate the
+    /// developer's database from appsettings.Development.json (TESTING §3: tests never touch it), so they are off
+    /// for every host in this process. A test of the real default overrides it with
+    /// <c>["Database:MigrateAtStartup"] = null</c>; one that wants migrations sets <c>"true"</c>.
+    /// </summary>
+    [ModuleInitializer]
+#pragma warning disable CA2255 // A test assembly, not a library: this must run before any test host reads its configuration.
+    internal static void DisableStartupMigrations() =>
+#pragma warning restore CA2255
+        Environment.SetEnvironmentVariable("Database__MigrateAtStartup", "false");
+}

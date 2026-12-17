@@ -1,0 +1,153 @@
+using System.Net;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+using ServiceDesk.Host.Persistence;
+using ServiceDesk.IntegrationTests.Http;
+using ServiceDesk.IntegrationTests.Seeding;
+using ServiceDesk.SharedKernel.Persistence;
+using ServiceDesk.SharedKernel.Seeding;
+
+namespace ServiceDesk.IntegrationTests.Persistence;
+
+/// <summary>B-017 AC 2 and AC 7: startup migrations through the real Program.</summary>
+[Collection(StartupMigrationCollectionDefinition.Name)]
+public sealed class StartupMigrationTests(EmptyDatabase database, ProductionHostFactory production) : IClassFixture<ProductionHostFactory>
+{
+    /// <summary>Encrypted, so Program accepts it in Production (D-045), and nothing listens: any connection attempt fails.</summary>
+    private const string _unreachableEncrypted =
+        "Server=tcp:127.0.0.1,1;Database=ServiceDesk;User ID=app;Password=unused-9f2e;Connect Timeout=2;Encrypt=True";
+
+    /// <summary>Removes the test-process default (<c>TestDefaults</c>), so the environment's own default applies.</summary>
+    private static readonly Dictionary<string, string?> _environmentDefault = new() { ["Database:MigrateAtStartup"] = null };
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task B017_development_migrates_every_module_then_seeds_before_serving()
+    {
+        for (var run = 1; run <= 2; run++)
+        {
+            await using var factory = new SeedingHostFactory(database.ConnectionString, s => s.AddReferenceSeeder<SchemaProbeSeeder>(), _environmentDefault);
+            using var client = factory.CreateClient();
+
+            // The seeder saw the migrated schema, and the host started only after both.
+            Assert.Equal(["seeded:directory-migrated=True", StartProbe.Started], factory.Journal.Events);
+
+            var migrated = Assert.Single(MigratorLogs(factory.Logs), e => e.Level == LogLevel.Information);
+            var applied = run == 1 ? 1 : 0; // The second startup finds nothing pending.
+            Assert.Matches($"^Migrated DirectoryDbContext: applied {applied} migration\\(s\\) in \\d+ ms\\.$", migrated.Message);
+
+            using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), Ct);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        await using var connection = new SqlConnection(database.ConnectionString);
+        await connection.OpenAsync(Ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM directory.__EFMigrationsHistory WHERE MigrationId LIKE '%[_]17[_]DirectorySchema'";
+        Assert.Equal(1, (int)(await command.ExecuteScalarAsync(Ct))!);
+    }
+
+    [Fact]
+    public async Task B017_development_with_MigrateAtStartup_false_never_connects()
+    {
+        await using var factory = new SeedingHostFactory(
+            SeedingHostFactory.UnreachableConnectionString, _ => { }, new() { ["Database:MigrateAtStartup"] = "false" });
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(MigratorLogs(factory.Logs), e => e.Level == LogLevel.Information && e.Message.Contains("Database:MigrateAtStartup=false", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task B017_production_does_not_migrate_by_default_and_never_connects()
+    {
+        var logs = new CapturingLoggerProvider();
+        using var factory = Configure(logs, _environmentDefault);
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(MigratorLogs(logs), e => e.Level == LogLevel.Information && e.Message.Contains("Database:MigrateAtStartup=false", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void B017_production_with_MigrateAtStartup_true_migrates_and_a_failure_stops_startup()
+    {
+        var logs = new CapturingLoggerProvider();
+        using var factory = Configure(logs, new() { ["Database:MigrateAtStartup"] = "true" });
+
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+
+        Assert.Contains(Flatten(error), e => e.Message.Contains("Migrating DirectoryDbContext failed (Microsoft.Data.SqlClient.SqlException", StringComparison.Ordinal));
+        Assert.Contains(MigratorLogs(logs), e => e.Level == LogLevel.Critical);
+        Assert.All(Flatten(error), e => Assert.DoesNotContain("unused-9f2e", e.Message, StringComparison.Ordinal));
+    }
+
+    // The #83 pattern: settings are checked right after Build(), so the reason surfaces from Program itself.
+    [Fact]
+    public void B017_an_invalid_MigrateAtStartup_value_stops_startup_right_after_Build()
+    {
+        using var development = new ServiceDeskFactory();
+        using var factory = development.WithWebHostBuilder(b => b.ConfigureAppConfiguration(c =>
+            c.AddInMemoryCollection(new Dictionary<string, string?> { ["Database:MigrateAtStartup"] = "maybe" })));
+
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+
+        Assert.Contains(Flatten(error), e => e is InvalidOperationException && e.Message.Contains("Database:MigrateAtStartup", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void B017_a_module_context_registered_with_another_schema_stops_startup()
+    {
+        using var development = new ServiceDeskFactory();
+        using var factory = development.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.AddModuleDbContext<PlumbingDbContext>("directory_typo")));
+
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+
+        Assert.Contains(Flatten(error), e => e.Message.Contains("PlumbingDbContext is registered with schema 'directory_typo' but declares 'plumbing_test'", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void B017_two_module_contexts_sharing_a_schema_stop_startup()
+    {
+        using var development = new ServiceDeskFactory();
+        using var factory = development.WithWebHostBuilder(b => b.ConfigureTestServices(s =>
+            s.AddModuleDbContext<PlumbingDbContext>("directory")));
+
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+
+        Assert.Contains(Flatten(error), e => e.Message.Contains("share schema 'directory'", StringComparison.Ordinal));
+    }
+
+    private WebApplicationFactory<Program> Configure(CapturingLoggerProvider logs, Dictionary<string, string?> settings) =>
+        production.WithConnectionString(_unreachableEncrypted).WithWebHostBuilder(b => b
+            .ConfigureAppConfiguration(c => c.AddInMemoryCollection(settings))
+            .ConfigureLogging(l => l.AddProvider(logs)));
+
+    private static IEnumerable<LogEntry> MigratorLogs(CapturingLoggerProvider logs) =>
+        logs.Entries.Where(e => e.Category == typeof(ModuleMigrator).FullName);
+
+    private static IEnumerable<Exception> Flatten(Exception error)
+    {
+        for (var e = error; e is not null; e = e.InnerException)
+        {
+            yield return e;
+            if (e is AggregateException aggregate)
+            {
+                foreach (var inner in aggregate.InnerExceptions.SelectMany(Flatten))
+                {
+                    yield return inner;
+                }
+            }
+        }
+    }
+}

@@ -1,14 +1,20 @@
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 using Respawn;
 using Respawn.Graph;
+using ServiceDesk.Host.Persistence;
+using ServiceDesk.SharedKernel.Persistence;
 
 namespace ServiceDesk.IntegrationTests.Sql;
 
 /// <summary>
 /// The standard SQL Server fixture (TESTING §3). Use one subclass per test collection
 /// (<c>ICollectionFixture</c>): it creates a uniquely named database <c>sd_test_&lt;guid&gt;</c> on the server
-/// from <c>SERVICEDESK_TEST_SQL</c>, creates the schema once, resets data between tests with Respawn
-/// (<see cref="ResetAsync"/>), and drops the database at the end. It never touches any other database.
+/// from <c>SERVICEDESK_TEST_SQL</c>, applies every module's migrations once (the same modules as Program, B-017),
+/// then <see cref="CreateSchemaAsync"/> for test-only tables, resets data between tests with Respawn
+/// (<see cref="ResetAsync"/>, which keeps each module's <c>__EFMigrationsHistory</c>), and drops the database at
+/// the end. It never touches any other database.
 /// </summary>
 public abstract class SqlServerTestDatabase : IAsyncLifetime
 {
@@ -18,6 +24,7 @@ public abstract class SqlServerTestDatabase : IAsyncLifetime
 
     private readonly string _masterConnectionString;
     private Respawner? _respawner;
+    private string[] _moduleSchemas = [];
 
     protected SqlServerTestDatabase()
     {
@@ -31,33 +38,43 @@ public abstract class SqlServerTestDatabase : IAsyncLifetime
 
     public string ConnectionString { get; }
 
-    /// <summary>The schemas Respawn clears between tests.</summary>
-    protected abstract string[] Schemas { get; }
+    /// <summary>Test-only schemas Respawn clears between tests, besides the module schemas.</summary>
+    protected virtual string[] Schemas => [];
 
     /// <summary>Reference seed tables Respawn keeps between tests.</summary>
     protected virtual Table[] TablesToKeep => [];
 
+    /// <summary>
+    /// <see langword="false"/> leaves the new database empty, for tests of the startup migrations themselves.
+    /// </summary>
+    protected virtual bool ApplyModuleMigrations => true;
+
     public async ValueTask InitializeAsync()
     {
         await ExecuteOnMasterAsync($"CREATE DATABASE [{DatabaseName}]");
-        await CreateSchemaAsync(CancellationToken.None);
-
-        await using var connection = new SqlConnection(ConnectionString);
-        await connection.OpenAsync();
-        _respawner = await Respawner.CreateAsync(connection, new RespawnerOptions
+        if (ApplyModuleMigrations)
         {
-            DbAdapter = DbAdapter.SqlServer,
-            SchemasToInclude = Schemas,
-            TablesToIgnore = TablesToKeep,
-        });
+            await using var services = ModuleServices.Build(ConnectionString);
+            var migrator = services.GetRequiredService<ModuleMigrator>();
+            await migrator.MigrateAllAsync(CancellationToken.None);
+            _moduleSchemas = [.. migrator.Registrations.Select(r => r.Schema)];
+        }
+
+        await CreateSchemaAsync(CancellationToken.None);
     }
 
-    /// <summary>Deletes all data in <see cref="Schemas"/>. Call at the start of each test.</summary>
+    /// <summary>Deletes all data in the module schemas and <see cref="Schemas"/>. Call at the start of each test.</summary>
     public async Task ResetAsync()
     {
         await using var connection = new SqlConnection(ConnectionString);
         await connection.OpenAsync();
-        await _respawner!.ResetAsync(connection);
+        _respawner ??= await Respawner.CreateAsync(connection, new RespawnerOptions
+        {
+            DbAdapter = DbAdapter.SqlServer,
+            SchemasToInclude = [.. _moduleSchemas, .. Schemas],
+            TablesToIgnore = [.. TablesToKeep, .. _moduleSchemas.Select(s => new Table(s, HistoryRepository.DefaultTableName))],
+        });
+        await _respawner.ResetAsync(connection);
     }
 
     public async ValueTask DisposeAsync()
@@ -68,8 +85,11 @@ public abstract class SqlServerTestDatabase : IAsyncLifetime
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>Creates the schema in the new, empty database (EnsureCreated or migrations).</summary>
-    protected abstract Task CreateSchemaAsync(CancellationToken cancellationToken);
+    /// <summary>
+    /// Creates test-only tables after the module migrations. The database already has tables, so a test
+    /// DbContext must use <c>IRelationalDatabaseCreator.CreateTablesAsync</c>, not <c>EnsureCreated</c> (a no-op then).
+    /// </summary>
+    protected virtual Task CreateSchemaAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     private async Task ExecuteOnMasterAsync(string sql)
     {

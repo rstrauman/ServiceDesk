@@ -8,12 +8,12 @@ namespace ServiceDesk.Host.Seeding;
 /// <summary>
 /// Runs every registered <see cref="IReferenceSeeder"/> at startup (DATABASE §10, B-010).
 /// <para>
-/// It works in <see cref="IHostedLifecycleService.StartingAsync"/>, which the host completes for all services
-/// before it starts any of them: the web server (so no request is served before seeding finishes) and the
-/// background jobs. A failure there aborts startup. Startup migrations, if ever added, must run before this.
+/// <c>DatabaseStartupRunner</c> calls <see cref="RunAsync"/> from <see cref="IHostedLifecycleService.StartingAsync"/>,
+/// right after the startup migrations. The host completes that for all services before it starts any of them: the
+/// web server (so no request is served before seeding finishes) and the background jobs. A failure aborts startup.
 /// </para>
 /// </summary>
-internal sealed partial class ReferenceSeedingRunner : IHostedLifecycleService
+internal sealed partial class ReferenceSeedingRunner
 {
     public const string LockResource = "ServiceDesk.ReferenceSeeding";
 
@@ -42,7 +42,8 @@ internal sealed partial class ReferenceSeedingRunner : IHostedLifecycleService
     internal static bool IsDocumentGenerator(string? entryAssemblyName) =>
         string.Equals(entryAssemblyName, DocumentGeneratorAssembly, StringComparison.Ordinal);
 
-    public Task StartingAsync(CancellationToken cancellationToken)
+    /// <summary>Runs every registered seeder, unless there are none, seeding is disabled or this is the OpenAPI export.</summary>
+    public Task RunAsync(CancellationToken cancellationToken)
     {
         if (_seederTypes.Length == 0)
         {
@@ -64,16 +65,6 @@ internal sealed partial class ReferenceSeedingRunner : IHostedLifecycleService
 
         return SeedAsync(cancellationToken);
     }
-
-    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    public Task StartedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    public Task StoppingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
-
-    public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>Exception type names (and SQL error numbers) only: a message could hold a secret or personal data.</summary>
     internal static string DescribeFailure(Exception ex)

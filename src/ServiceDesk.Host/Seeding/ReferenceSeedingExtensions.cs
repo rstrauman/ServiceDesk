@@ -15,13 +15,14 @@ internal sealed class ReferenceSeedingOptions
     public TimeSpan LockTimeout { get; set; } = TimeSpan.FromSeconds(60);
 }
 
-public static class ReferenceSeedingExtensions
+internal static class ReferenceSeedingExtensions
 {
     /// <summary>
-    /// Registers the startup runner for module reference seeders (<c>AddReferenceSeeder&lt;T&gt;</c>).
+    /// Registers the runner for module reference seeders (<c>AddReferenceSeeder&lt;T&gt;</c>). The Host's
+    /// <c>DatabaseStartupRunner</c> calls it after startup migrations (<c>AddServiceDeskDatabase</c>).
     /// With no seeders registered it does nothing and never opens a connection.
     /// </summary>
-    public static IServiceCollection AddReferenceSeeding(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddReferenceSeedingRunner(this IServiceCollection services, IConfiguration configuration)
     {
         services.TryAddSingleton(TimeProvider.System);
         services.AddOptions<ReferenceSeedingOptions>()
@@ -29,6 +30,7 @@ public static class ReferenceSeedingExtensions
             .Validate(o => o.LockTimeout > TimeSpan.Zero && o.LockTimeout.TotalMilliseconds <= int.MaxValue,
                 "Seeding:LockTimeout must be positive and at most ~24 days.")
             .ValidateOnStart();
-        return services.AddHostedService<ReferenceSeedingRunner>();
+        services.TryAddSingleton<ReferenceSeedingRunner>();
+        return services;
     }
 }

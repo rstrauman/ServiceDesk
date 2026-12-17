@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using ServiceDesk.Directory.Contracts;
+using ServiceDesk.Directory.Infrastructure;
+using ServiceDesk.SharedKernel.Persistence;
 
 namespace ServiceDesk.Directory;
 
@@ -11,6 +14,9 @@ public static class DirectoryModule
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
+
+        services.AddModuleDbContext<DirectoryDbContext>(DirectoryDbContext.SchemaName);
+        services.AddScoped<IDirectoryQueries, DirectoryQueries>();
         return services;
     }
 

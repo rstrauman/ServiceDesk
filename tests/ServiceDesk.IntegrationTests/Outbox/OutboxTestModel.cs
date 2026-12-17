@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using ServiceDesk.IntegrationTests.Sql;
 using ServiceDesk.SharedKernel.Outbox;
 
@@ -74,7 +76,7 @@ public sealed class OutboxDatabase : SqlServerTestDatabase
     protected override async Task CreateSchemaAsync(CancellationToken cancellationToken)
     {
         await using var db = OutboxTestDbContext.Create(ConnectionString);
-        await db.Database.EnsureCreatedAsync(cancellationToken);
+        await db.GetService<IRelationalDatabaseCreator>().CreateTablesAsync(cancellationToken);
     }
 }
 

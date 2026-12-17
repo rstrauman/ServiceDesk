@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using ServiceDesk.Host.Persistence;
 using ServiceDesk.Host.Seeding;
 using ServiceDesk.IntegrationTests.Http;
 using ServiceDesk.SharedKernel.Seeding;
@@ -225,7 +226,7 @@ public sealed class ReferenceSeedingTests(SeedingDatabase database) : IAsyncLife
         var builder = Microsoft.Extensions.Hosting.Host.CreateApplicationBuilder(
             new HostApplicationBuilderSettings { DisableDefaults = true, EnvironmentName = environment });
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:ServiceDesk"] = connectionString });
-        builder.Services.AddReferenceSeeding(builder.Configuration);
+        builder.Services.AddServiceDeskDatabase(builder.Configuration);
         builder.Services.AddSingleton(journal ?? new SeedingJournal());
         builder.Services.AddScoped<ScopeProbe>();
         if (rendezvous is null)

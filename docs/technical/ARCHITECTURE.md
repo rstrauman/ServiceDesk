@@ -81,7 +81,7 @@ There is one deployable: a single ASP.NET Core host that serves the API and the 
 | **Directory** | `directory` | Organizations (Internal/External), support teams, team membership, team leads | Team IDs for a user (member/lead), team and organization lookups |
 | **Ticketing** | `ticketing` | Categories (with default team, D-025), priorities (D-026), tickets, comments/internal notes, system events, attachments metadata, incidents and links, duplicates, auto-close, ticket-centric dashboard queries | Ticket integration events (§3.3) |
 | **Configuration** | `config` | Provider settings and branding, auto-close period (categories and priorities moved to Ticketing, D-021 amendment) | Provider settings |
-| **Notifications** | `notifications` | Outbound email queue, templates, delivery attempts | None. It only consumes events. |
+| **Notifications** | `notifications` | Outbound email queue, templates, delivery attempts | One narrow **transactional auth-email** contract, which Identity calls directly for verification, reset and invite emails (D-047). Ticket emails still arrive only as events. |
 
 - **Incidents sit inside Ticketing.** Linking, update fan-out and bulk-resolve change ticket state transactionally (I-1 – I-5). Separate modules would need distributed coordination for no benefit.
 - **Dashboards are read queries in the module that owns the data.** Most of it is Ticketing data. Phase 1.1 reporting may add a read-only `Reporting` module that queries through SQL views.

@@ -51,6 +51,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-044 | B-006 decisions: SharedKernel outbox plumbing (EF Core); dead outbox events kept; Dependabot security updates on | Approved | 2026-12-14 |
 | D-045 | Auth rate-limit values; DB TLS guard outside Development; custom colour check; icon sanitizer exception; budget = JS+CSS | Approved | 2026-12-15 |
 | D-046 | Split B-010: seeding framework in M1; seed data with each schema story; N-1 generator becomes B-065 (M3) | Approved | 2026-12-15 |
+| D-047 | Auth emails through a direct Notifications contract (no token in the outbox); SMTP TLS required outside Development; first admin seeded from secrets | Approved | 2026-12-17 |
 
 ---
 
@@ -550,4 +551,28 @@ All other packages follow AI_WORKFLOW §11.
 - Dropping the shared framework, which means inconsistent seeding and no protection against concurrent startup.
 
 **Note:** `IFileStorage` (B-007) and `IReferenceSeeder` are abstractions in SharedKernel, within ARCHITECTURE §2.5. Neither needs a new package reference.
+
+## D-047 — Sprint 2 refinement: auth emails, SMTP TLS, first admin
+
+**Status:** Approved (2026-12-17) by the Product Owner, at the refinement of #11 and #13.
+
+1. **Auth emails go through a direct contract.**
+   - *Problem:* modules communicate through outbox events, and Notifications exposed no contract (ARCHITECTURE §2.2). But outbox rows are kept for 7 days, and invite tokens are live for 7 days. A raw token would sit in the database, which DATABASE §6 forbids.
+   - *Decision:* Notifications exposes one narrow transactional auth-email contract, which Identity calls directly. The token appears only in the queued email body, which is nulled right after sending and after the final failure. Ticket emails still flow only through events.
+   - *Alternatives rejected:*
+     - events carrying a token ID, with Notifications calling back into Identity: a circular dependency and more moving parts;
+     - events with immediate purge: the token still sits in the outbox until delivery, and in any dead rows.
+   - Amends ARCHITECTURE §2.2 and DATABASE §6.
+2. **SMTP TLS is required outside Development.** Startup fails unless SMTP uses `StartTls` or `SslOnConnect`. This matches the database rule in D-045.
+   - *Alternative rejected:* a warning only.
+   - Recorded in SECURITY §5.
+3. **The first admin is seeded from secrets.**
+   - *When:* only when no Admin exists.
+   - *Inputs:* email and display name from configuration; the password only from environment variables or user-secrets. A password found in `appsettings*.json` fails startup.
+   - *Checks:* the 12–128 rule. If nothing is configured, a warning is logged and the app starts.
+   - *Never:* changes an existing user.
+   - *Alternative rejected:* a one-time CLI command, which adds a CLI mode and a manual deployment step.
+   - Recorded in SECURITY §5.
+
+**Sequencing note (Tech Lead, 2026-12-17):** B-017 (#17) also builds the shared module-persistence plumbing: the DbContext setup, Development migrations at startup, the pending-model-changes CI check, and test databases with migrations. B-011 and B-013 start after it merges, so two builders don't write that plumbing twice.
 

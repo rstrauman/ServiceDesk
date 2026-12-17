@@ -291,15 +291,16 @@ Configuration holds only this table and its outbox (D-021 amendment).
 | `Subject` | nvarchar(200) | |
 | `TextBody` / `HtmlBody` | nvarchar(max) | Rendered at queue time |
 | `Status` | varchar(30) | `Pending`\|`Sent`\|`Failed` |
-| `Attempts` | int | |
+| `Attempts` | int | Every delivery attempt, the successful one included |
 | `NextAttemptAt` | datetime2(3) | Backoff schedule |
 | `LastError` | nvarchar(1000) NULL | Truncated SMTP error, with no credentials |
 | `SourceEventId` | uniqueidentifier NULL | Outbox event that caused the email |
+| `ContainsSecret` | bit | Body holds a one-time secret (auth emails). Bodies are nulled right after sending or the final failure (D-048) |
 | `CreatedAt`, `SentAt` | | |
 
 - Unique (`SourceEventId`, `Template`, `ToAddress`) WHERE `SourceEventId IS NOT NULL`. This makes handlers idempotent under at-least-once delivery (ARCHITECTURE §3.3).
 - Index: (`Status`, `NextAttemptAt`) filtered `Status = 'Pending'`. This is the sender job's queue.
-- **Retention:** bodies contain ticket content (personal data). A daily job nulls `TextBody`/`HtmlBody` on `Sent` rows older than **30 days** and keeps the row as a delivery record (Recommended).
+- **Retention:** bodies contain ticket content (personal data). A daily job nulls `TextBody`/`HtmlBody` on `Sent` **and `Failed`** rows older than **30 days** and keeps the row as a delivery record (D-048).
 - **Auth emails** (verification, reset, invite) carry a one-time token link. Identity queues them directly through the Notifications auth-email contract, **never through the outbox**, so no raw token is ever stored in outbox rows (D-047). Their bodies are nulled **immediately after sending**, and after the final failed attempt, so a live token is never kept in the database.
 
 ---

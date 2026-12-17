@@ -3,6 +3,8 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup Label="Runtime">
+    <!-- SMTP client for the Notifications email sender (D-039). MIT; depends on MimeKit.Core (MIT). -->
+    <PackageVersion Include="MailKit" Version="5.1.1" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <!-- 6.1.8 matches what EF Core 10.0.16 (SqlServer provider) depends on. -->
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="6.1.8" />

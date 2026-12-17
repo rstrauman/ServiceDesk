@@ -1,2 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- The SMTP transport (Infrastructure/MailKitEmailTransport, D-039). -->
+    <PackageReference Include="MailKit" />
+  </ItemGroup>
 </Project>

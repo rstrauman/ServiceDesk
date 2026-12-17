@@ -27,6 +27,18 @@ internal sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
         return timer;
     }
 
+    /// <summary>The due times of the pending timers, earliest first (a job waiting on <c>Task.Delay</c> has one).</summary>
+    public IReadOnlyList<DateTimeOffset> PendingTimers
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return [.. _timers.Select(t => t.DueAt).Order()];
+            }
+        }
+    }
+
     public void Advance(TimeSpan by)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(by, TimeSpan.Zero);

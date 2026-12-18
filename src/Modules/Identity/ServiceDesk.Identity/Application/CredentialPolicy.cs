@@ -6,7 +6,8 @@ namespace ServiceDesk.Identity.Application;
 /// <summary>
 /// The SECURITY §2.2 credential policy (D-015), applied to ASP.NET Core Identity once, here: 12–128 characters with
 /// no composition rules (NIST SP 800-63B), lockout after 5 failures for 15 minutes (on for new users), unique email,
-/// and user names (the email) limited to the characters of an ASCII email address (D-049).
+/// user names (the email) limited to the characters of an ASCII email address (D-049), and sign-in only with a
+/// confirmed email.
 /// </summary>
 internal static class CredentialPolicy
 {
@@ -37,6 +38,10 @@ internal static class CredentialPolicy
         options.Lockout.MaxFailedAccessAttempts = MaxFailedAccessAttempts;
         options.Lockout.DefaultLockoutTimeSpan = LockoutDuration;
         options.Lockout.AllowedForNewUsers = true;
+
+        // A self-registered requester signs in only after verifying the email (SECURITY §2.1). The first admin and
+        // invited users are created confirmed.
+        options.SignIn.RequireConfirmedEmail = true;
 
         options.User.RequireUniqueEmail = true;
         options.User.AllowedUserNameCharacters = UserNameCharacters;

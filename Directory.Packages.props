@@ -5,6 +5,8 @@
   <ItemGroup Label="Runtime">
     <!-- First-party ASP.NET Core Identity EF Core stores (D-019); same version as the runtime packages. -->
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
+    <!-- First-party EF Core Data Protection key store (D-019, D-050); same version as the runtime packages. -->
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />
     <!-- SMTP client for the Notifications email sender (D-039). MIT; depends on MimeKit.Core (MIT). -->
     <PackageVersion Include="MailKit" Version="5.1.1" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />

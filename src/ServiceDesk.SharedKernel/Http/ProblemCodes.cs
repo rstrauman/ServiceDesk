@@ -9,6 +9,9 @@ public static class ProblemCodes
     public const string Validation = "validation";
     public const string AntiforgeryFailed = "antiforgery-failed";
     public const string Unauthenticated = "unauthenticated";
+
+    /// <summary>Every failed sign-in, whatever the reason (API_CONTRACTS §2: no enumeration).</summary>
+    public const string InvalidCredentials = "invalid-credentials";
     public const string Forbidden = "forbidden";
     public const string NotFound = "not-found";
     public const string MethodNotAllowed = "method-not-allowed";
@@ -28,6 +31,7 @@ public static class ProblemCodes
         [Validation] = (400, "One or more fields are invalid."),
         [AntiforgeryFailed] = (400, "The request could not be verified. Refresh the page and try again."),
         [Unauthenticated] = (401, "You need to sign in."),
+        [InvalidCredentials] = (401, "The email or password is incorrect."),
         [Forbidden] = (403, "You are not allowed to do this."),
         [NotFound] = (404, "The resource was not found."),
         [MethodNotAllowed] = (405, "This method is not allowed for this resource."),

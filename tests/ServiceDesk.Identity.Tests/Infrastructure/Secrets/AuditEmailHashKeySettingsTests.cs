@@ -11,7 +11,7 @@ public sealed class AuditEmailHashKeySettingsTests : IDisposable
 {
     private static readonly string _validKey = Convert.ToBase64String(Enumerable.Range(0, 32).Select(i => (byte)(i * 7)).ToArray());
 
-    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("sd-identity-key-");
+    private readonly DirectoryInfo _root = System.IO.Directory.CreateTempSubdirectory("sd-identity-key-");
 
     private string UserSecretsRoot => Path.Combine(_root.FullName, "usersecrets");
 
@@ -34,7 +34,7 @@ public sealed class AuditEmailHashKeySettingsTests : IDisposable
     [InlineData("Development")]
     public void D049_a_key_in_appsettings_refuses_without_showing_it(string environment)
     {
-        var folder = Directory.CreateDirectory(Path.Combine(_root.FullName, "app")).FullName;
+        var folder = System.IO.Directory.CreateDirectory(Path.Combine(_root.FullName, "app")).FullName;
         var file = Path.Combine(folder, "appsettings.json");
         File.WriteAllText(file, $$"""{ "Identity": { "AuditEmailHashKey": "{{_validKey}}" } }""");
         var configuration = new ConfigurationBuilder().AddJsonFile(file).Build();
@@ -78,7 +78,7 @@ public sealed class AuditEmailHashKeySettingsTests : IDisposable
     [Fact]
     public void D049_a_key_from_user_secrets_is_used()
     {
-        var folder = Directory.CreateDirectory(Path.Combine(UserSecretsRoot, "servicedesk-id")).FullName;
+        var folder = System.IO.Directory.CreateDirectory(Path.Combine(UserSecretsRoot, "servicedesk-id")).FullName;
         var file = Path.Combine(folder, "secrets.json");
         File.WriteAllText(file, $$"""{ "Identity": { "AuditEmailHashKey": "{{_validKey}}" } }""");
 

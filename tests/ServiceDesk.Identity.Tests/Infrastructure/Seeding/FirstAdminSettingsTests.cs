@@ -12,7 +12,7 @@ public sealed class FirstAdminSettingsTests : IDisposable
 {
     private const string _password = "Pw-For-Origin-Tests-0001";
 
-    private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("sd-identity-settings-");
+    private readonly DirectoryInfo _root = System.IO.Directory.CreateTempSubdirectory("sd-identity-settings-");
 
     private string UserSecretsRoot => Path.Combine(_root.FullName, "usersecrets");
 
@@ -130,7 +130,7 @@ public sealed class FirstAdminSettingsTests : IDisposable
     public void D047_without_a_password_the_admin_is_not_configured()
     {
         var file = Path.Combine(_root.FullName, "app", "appsettings.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        System.IO.Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         File.WriteAllText(file, """{ "Seeding": { "Admin": { "Email": "admin@example.test", "DisplayName": "Ada Admin", "Password": "" } } }""");
         var configuration = new ConfigurationBuilder().AddJsonFile(file).Build();
 
@@ -171,7 +171,7 @@ public sealed class FirstAdminSettingsTests : IDisposable
 
     private static string WriteSettings(string folder, string fileName)
     {
-        Directory.CreateDirectory(folder);
+        System.IO.Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, fileName);
         File.WriteAllText(path, $$"""{ "Seeding": { "Admin": { "Email": "admin@example.test", "DisplayName": "Ada Admin", "Password": "{{_password}}" } } }""");
         return path;

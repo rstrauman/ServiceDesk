@@ -20,7 +20,7 @@ public sealed class IdentityModelTests
     {
         Assert.All(_model.GetEntityTypes(), e => Assert.Equal("identity", e.GetSchema()));
         Assert.Equal(
-            ["AuthAuditLog", "Invitations", "RoleClaims", "Roles", "UserClaims", "UserLogins", "UserRoles", "UserTokens", "Users"],
+            ["AuthAuditLog", "DataProtectionKeys", "Invitations", "RoleClaims", "Roles", "UserClaims", "UserLogins", "UserRoles", "UserTokens", "Users"],
             _model.GetEntityTypes().Select(e => e.GetTableName()!).Order(StringComparer.Ordinal));
     }
 

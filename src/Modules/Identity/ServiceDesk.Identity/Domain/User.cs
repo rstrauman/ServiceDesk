@@ -47,6 +47,13 @@ internal sealed class User : IdentityUser<Guid>
 
     public DateTime? LastLoginAt { get; private set; }
 
+    /// <summary>Records a successful sign-in (DATABASE §2 <c>LastLoginAt</c>, UTC).</summary>
+    public void RecordLogin(TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(time);
+        LastLoginAt = time.GetUtcNow().UtcDateTime;
+    }
+
     /// <summary>A staff account; its roles are assigned separately.</summary>
     public static User CreateStaff(string email, string displayName, TimeProvider time) =>
         Create(email, displayName, UserKind.Staff, organizationId: null, time);

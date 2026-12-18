@@ -30,6 +30,18 @@ public sealed class UserTests
         Assert.Null(user.LastLoginAt);
     }
 
+    [Fact]
+    public void RecordLogin_sets_LastLoginAt_to_now_in_UTC()
+    {
+        var user = User.CreateStaff("agent@example.test", "Agent", _time);
+        var later = new FixedTimeProvider(FixedTimeProvider.Now.AddHours(3).ToOffset(TimeSpan.FromHours(2)));
+
+        user.RecordLogin(later);
+
+        Assert.Equal(FixedTimeProvider.Now.AddHours(3).UtcDateTime, user.LastLoginAt);
+        Assert.Equal(DateTimeKind.Utc, user.LastLoginAt!.Value.Kind);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(42)]

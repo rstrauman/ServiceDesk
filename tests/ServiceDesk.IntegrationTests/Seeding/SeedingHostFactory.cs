@@ -47,6 +47,7 @@ internal sealed class SeedingHostFactory(
         values.TryAdd("Seeding:Enabled", "true"); // Overrides the test-process default (TestDefaults): this host seeds its own database.
         builder.ConfigureAppConfiguration(c => c.AddInMemoryCollection(values));
         builder.ConfigureLogging(l => l.AddProvider(Logs));
+        builder.UseInMemoryDataProtectionKeys();
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton(Journal);

@@ -22,8 +22,8 @@ public sealed class IdentitySchemaTests(IdentityDatabase database) : IAsyncLifet
     [Fact]
     public async Task B011_migration_applies_to_an_empty_database_with_history_in_the_identity_schema()
     {
-        var applied = await database.ScalarAsync<string>("SELECT STRING_AGG(MigrationId, ',') FROM [identity].__EFMigrationsHistory");
-        Assert.Matches(@"^\d{14}_11_IdentitySchema$", applied);
+        var applied = await database.ColumnAsync("SELECT MigrationId FROM [identity].__EFMigrationsHistory ORDER BY MigrationId");
+        Assert.Matches(@"^\d{14}_11_IdentitySchema$", applied[0]);
 
         await using var services = ModuleServices.Build(database.ConnectionString);
         await using var scope = services.CreateAsyncScope();
@@ -40,9 +40,27 @@ public sealed class IdentitySchemaTests(IdentityDatabase database) : IAsyncLifet
         var tables = await database.ColumnAsync("SELECT name FROM sys.tables WHERE SCHEMA_NAME(schema_id) = 'identity' ORDER BY name");
 
         Assert.Equal(
-            ["__EFMigrationsHistory", "AuthAuditLog", "Invitations", "RoleClaims", "Roles", "UserClaims", "UserLogins", "UserRoles", "Users", "UserTokens"],
+            ["__EFMigrationsHistory", "AuthAuditLog", "DataProtectionKeys", "Invitations", "RoleClaims", "Roles", "UserClaims", "UserLogins", "UserRoles", "Users", "UserTokens"],
             tables);
         Assert.Empty(await database.ColumnAsync("SELECT name FROM sys.tables WHERE name LIKE 'AspNet%'"));
+    }
+
+    [Fact]
+    public async Task B012_migration_12_DataProtectionKeys_creates_the_D050_key_table()
+    {
+        var applied = await database.ColumnAsync("SELECT MigrationId FROM [identity].__EFMigrationsHistory ORDER BY MigrationId");
+        Assert.Contains(applied, id => System.Text.RegularExpressions.Regex.IsMatch(id, @"^\d{14}_12_DataProtectionKeys$"));
+
+        var columns = await database.ColumnAsync("""
+            SELECT c.name + ' ' + ty.name + CASE WHEN c.max_length = -1 THEN '(max)' ELSE '' END
+                + CASE WHEN c.is_nullable = 1 THEN ' NULL' ELSE ' NOT NULL' END
+                + CASE WHEN c.is_identity = 1 THEN ' IDENTITY' ELSE '' END
+            FROM sys.columns c
+            JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+            WHERE c.object_id = OBJECT_ID('[identity].DataProtectionKeys')
+            ORDER BY c.column_id
+            """);
+        Assert.Equal(["Id int NOT NULL IDENTITY", "FriendlyName nvarchar(max) NULL", "Xml nvarchar(max) NULL"], columns);
     }
 
     [Fact]

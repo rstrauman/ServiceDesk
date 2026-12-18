@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -41,12 +42,16 @@ public sealed class StartupMigrationTests(EmptyDatabase database, ProductionHost
 
             // One entry per module context, each in registration order; Directory is among them.
             var migrated = MigratorLogs(factory.Logs).Where(e => e.Level == LogLevel.Information).Select(e => e.Message).ToList();
-            var contexts = factory.Services.GetServices<ModuleDbContextRegistration>().Select(r => r.DbContextType.Name).ToList();
+            var registrations = factory.Services.GetServices<ModuleDbContextRegistration>().ToList();
+            var contexts = registrations.Select(r => r.DbContextType.Name).ToList();
             Assert.Equal(contexts.Count, migrated.Count);
             Assert.Contains("DirectoryDbContext", contexts);
-            var applied = run == 1 ? 1 : 0; // Each context has one migration so far; the second startup finds nothing pending.
-            Assert.All(contexts.Zip(migrated), pair =>
-                Assert.Matches($"^Migrated {pair.First}: applied {applied} migration\\(s\\) in \\d+ ms\\.$", pair.Second));
+
+            // The first startup applies every migration of each context; the second finds nothing pending.
+            using var scope = factory.Services.CreateScope();
+            var applied = registrations.Select(r => run == 1 ? ((DbContext)scope.ServiceProvider.GetRequiredService(r.DbContextType)).Database.GetMigrations().Count() : 0);
+            Assert.All(contexts.Zip(applied, migrated), item =>
+                Assert.Matches($"^Migrated {item.First}: applied {item.Second} migration\\(s\\) in \\d+ ms\\.$", item.Third));
 
             using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), Ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);

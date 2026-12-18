@@ -21,6 +21,9 @@ internal interface IAuthAuditWriter
 
     AuthAuditEntry LockedOut(UserId user, IPAddress? ipAddress);
 
+    /// <summary>A signed-in user signed out (D-052).</summary>
+    AuthAuditEntry Logout(UserId user, IPAddress? ipAddress);
+
     AuthAuditEntry PasswordResetRequested(UserId user, IPAddress? ipAddress);
 
     AuthAuditEntry PasswordResetCompleted(UserId user, IPAddress? ipAddress);

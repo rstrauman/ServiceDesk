@@ -487,6 +487,7 @@ public sealed class AuthEndpointsTests(IdentityDatabase database) : IAsyncLifeti
         using var logout = await browser.PostAsync("/api/auth/logout");
         await ProblemAssert.IsProblemAsync(logout, HttpStatusCode.Unauthorized, "unauthenticated");
         Assert.Null(logout.Headers.Location);
+        Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].AuthAuditLog"));
     }
 
     [Fact]

@@ -91,8 +91,16 @@ internal static class AuthEndpoints
             ? TypedResults.Ok(me)
             : ApiProblem.Create(ProblemCodes.Unauthenticated);
 
-    private static async Task<NoContent> LogoutAsync(HttpContext http, SignInManager<User> signInManager, IAntiforgeryTokenIssuer xsrf)
+    private static async Task<NoContent> LogoutAsync(
+        HttpContext http,
+        LogoutHandler logout,
+        SignInManager<User> signInManager,
+        IAntiforgeryTokenIssuer xsrf,
+        CancellationToken cancellationToken)
     {
+        await logout.HandleAsync(http.User, http.Connection.RemoteIpAddress, cancellationToken);
+
+        // Deletes the server-side session (D-052): a copy of the cookie stops working at once.
         await signInManager.SignOutAsync();
 
         // Anonymous from here on, so the reissued XSRF token is an anonymous one (API_CONTRACTS §1.2).

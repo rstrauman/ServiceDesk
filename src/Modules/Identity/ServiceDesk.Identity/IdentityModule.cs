@@ -13,6 +13,7 @@ using ServiceDesk.Identity.Endpoints;
 using ServiceDesk.Identity.Infrastructure;
 using ServiceDesk.Identity.Infrastructure.Secrets;
 using ServiceDesk.Identity.Infrastructure.Seeding;
+using ServiceDesk.Identity.Infrastructure.Sessions;
 using ServiceDesk.SharedKernel.Persistence;
 using ServiceDesk.SharedKernel.Seeding;
 
@@ -39,7 +40,19 @@ public static class IdentityModule
 
         // The cookie session (SECURITY §1, §2.2). The Host calls UseAuthentication() at its slot in the pipeline.
         services.AddAuthentication(IdentityConstants.ApplicationScheme)
-            .AddIdentityCookies(cookies => cookies.ApplicationCookie!.Configure(SessionCookie.Configure));
+            .AddIdentityCookies(cookies => cookies.ApplicationCookie!
+                .Configure(SessionCookie.Configure)
+                .Configure<SessionTicketStore>((o, store) => o.SessionStore = store));
+
+        // D-052: sessions live in identity.Sessions; the cookie carries only a random key.
+        services.AddSingleton<SessionTicketStore>();
+        services.AddScoped<IUserSessions, UserSessions>();
+        services.AddOptions<IdentityJobOptions>().BindConfiguration(IdentityJobOptions.SectionName);
+        services.AddSingleton<SessionCleanupJob>();
+        if (!IsDocumentGenerator())
+        {
+            services.AddHostedService(sp => sp.GetRequiredService<SessionCleanupJob>());
+        }
         services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = SessionPolicy.RevalidationInterval);
 
         // D-050: the key ring that encrypts the session cookie (and antiforgery tokens) lives in identity.DataProtectionKeys.
@@ -65,6 +78,7 @@ public static class IdentityModule
         services.AddScoped<IIdentityUnitOfWork, IdentityUnitOfWork>();
         services.AddSingleton<DummyPasswordHash>();
         services.AddScoped<LoginHandler>();
+        services.AddScoped<LogoutHandler>();
         services.AddScoped<CurrentUserQuery>();
 
         services.AddReferenceSeeder<RolesSeeder>();

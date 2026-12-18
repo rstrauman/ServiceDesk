@@ -15,6 +15,15 @@ internal static class SessionPolicy
     /// </summary>
     public const string DataProtectionApplicationName = "ServiceDesk";
 
+    /// <summary>
+    /// The claim, in the stored ticket only, holding the session's ID as lower-case hex (the SHA-256 of the cookie's
+    /// session key, never the key), so a request can tell which session it belongs to.
+    /// </summary>
+    public const string SessionIdClaimType = "servicedesk:sid";
+
+    /// <summary>The Data Protection purpose that encrypts stored tickets (D-052).</summary>
+    public const string TicketProtectorPurpose = "ServiceDesk.Identity.Sessions.v1";
+
     /// <summary>8-hour sliding expiration.</summary>
     public static readonly TimeSpan IdleTimeout = TimeSpan.FromHours(8);
 
@@ -23,4 +32,11 @@ internal static class SessionPolicy
 
     /// <summary>The security stamp, and the account's active state, are checked again at least this often.</summary>
     public static readonly TimeSpan RevalidationInterval = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// A session's <c>LastSeenAt</c> and sliding <c>ExpiresAt</c> are written at most this often from ordinary requests,
+    /// so an active user costs one small UPDATE a minute, not one per request. Cookie renewals (half the lifetime, or the
+    /// 5-minute revalidation) always write.
+    /// </summary>
+    public static readonly TimeSpan SessionWriteThrottle = TimeSpan.FromMinutes(1);
 }

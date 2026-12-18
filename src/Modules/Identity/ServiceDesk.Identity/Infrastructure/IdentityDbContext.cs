@@ -16,7 +16,7 @@ namespace ServiceDesk.Identity.Infrastructure;
 /// does, under the DATABASE §2 table names.
 /// </para>
 /// <para>
-/// It also holds the Data Protection key ring (<c>identity.DataProtectionKeys</c>, D-050), which encrypts the
+/// It also holds the server-side sessions (<c>identity.Sessions</c>, D-052) and the Data Protection key ring (<c>identity.DataProtectionKeys</c>, D-050), which encrypts the
 /// session cookie, so sessions survive restarts and are shared by every instance.
 /// </para>
 /// </summary>
@@ -34,6 +34,8 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
     public DbSet<AuthAuditEntry> AuthAuditLog => Set<AuthAuditEntry>();
+
+    public DbSet<UserSession> Sessions => Set<UserSession>();
 
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 

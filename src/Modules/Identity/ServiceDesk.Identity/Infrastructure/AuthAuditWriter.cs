@@ -20,6 +20,9 @@ internal sealed class AuthAuditWriter(IdentityDbContext db, TimeProvider time, A
     public AuthAuditEntry LockedOut(UserId user, IPAddress? ipAddress) =>
         Add(AuthAuditEventType.LockedOut, actor: null, target: user, ipAddress);
 
+    public AuthAuditEntry Logout(UserId user, IPAddress? ipAddress) =>
+        Add(AuthAuditEventType.Logout, actor: user, target: user, ipAddress);
+
     public AuthAuditEntry PasswordResetRequested(UserId user, IPAddress? ipAddress) =>
         Add(AuthAuditEventType.PasswordResetRequested, actor: null, target: user, ipAddress);
 

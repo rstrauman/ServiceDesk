@@ -64,4 +64,15 @@ internal static class TestDefaults
     internal static void DisableEmailJobs() =>
 #pragma warning restore CA2255
         Environment.SetEnvironmentVariable("Email__JobsEnabled", "false");
+
+    /// <summary>
+    /// The daily session cleanup (D-052) would delete rows in whatever database a host points at, the developer's
+    /// included, so it is off for every host in this process. A test turns it on with
+    /// <c>["Identity:SessionCleanupEnabled"] = "true"</c>.
+    /// </summary>
+    [ModuleInitializer]
+#pragma warning disable CA2255 // As above.
+    internal static void DisableSessionCleanup() =>
+#pragma warning restore CA2255
+        Environment.SetEnvironmentVariable("Identity__SessionCleanupEnabled", "false");
 }

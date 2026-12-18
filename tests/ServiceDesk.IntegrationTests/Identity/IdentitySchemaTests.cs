@@ -40,16 +40,16 @@ public sealed class IdentitySchemaTests(IdentityDatabase database) : IAsyncLifet
         var tables = await database.ColumnAsync("SELECT name FROM sys.tables WHERE SCHEMA_NAME(schema_id) = 'identity' ORDER BY name");
 
         Assert.Equal(
-            ["__EFMigrationsHistory", "AuthAuditLog", "DataProtectionKeys", "Invitations", "RoleClaims", "Roles", "UserClaims", "UserLogins", "UserRoles", "Users", "UserTokens"],
+            ["__EFMigrationsHistory", "AuthAuditLog", "DataProtectionKeys", "Invitations", "RoleClaims", "Roles", "Sessions", "UserClaims", "UserLogins", "UserRoles", "Users", "UserTokens"],
             tables);
         Assert.Empty(await database.ColumnAsync("SELECT name FROM sys.tables WHERE name LIKE 'AspNet%'"));
     }
 
     [Fact]
-    public async Task B012_migration_12_DataProtectionKeys_creates_the_D050_key_table()
+    public async Task B012_migration_12_SignInSessions_creates_the_key_and_session_tables()
     {
         var applied = await database.ColumnAsync("SELECT MigrationId FROM [identity].__EFMigrationsHistory ORDER BY MigrationId");
-        Assert.Contains(applied, id => System.Text.RegularExpressions.Regex.IsMatch(id, @"^\d{14}_12_DataProtectionKeys$"));
+        Assert.Contains(applied, id => System.Text.RegularExpressions.Regex.IsMatch(id, @"^\d{14}_12_SignInSessions$"));
 
         var columns = await database.ColumnAsync("""
             SELECT c.name + ' ' + ty.name + CASE WHEN c.max_length = -1 THEN '(max)' ELSE '' END
@@ -61,6 +61,31 @@ public sealed class IdentitySchemaTests(IdentityDatabase database) : IAsyncLifet
             ORDER BY c.column_id
             """);
         Assert.Equal(["Id int NOT NULL IDENTITY", "FriendlyName nvarchar(max) NULL", "Xml nvarchar(max) NULL"], columns);
+
+        var sessions = await database.ColumnAsync("""
+            SELECT c.name + ' ' + ty.name
+                + CASE WHEN c.max_length = -1 THEN '(max)'
+                       WHEN ty.name IN ('binary', 'varbinary') THEN '(' + CAST(c.max_length AS varchar) + ')'
+                       WHEN ty.name = 'datetime2' THEN '(' + CAST(c.scale AS varchar) + ')'
+                       ELSE '' END
+                + CASE WHEN c.is_nullable = 1 THEN ' NULL' ELSE ' NOT NULL' END
+            FROM sys.columns c
+            JOIN sys.types ty ON ty.user_type_id = c.user_type_id
+            WHERE c.object_id = OBJECT_ID('[identity].Sessions')
+            ORDER BY c.column_id
+            """);
+        Assert.Equal(
+            [
+                "Id binary(32) NOT NULL", "UserId uniqueidentifier NOT NULL", "Ticket varbinary(max) NOT NULL",
+                "CreatedAt datetime2(3) NOT NULL", "LastSeenAt datetime2(3) NOT NULL", "ExpiresAt datetime2(3) NOT NULL",
+            ],
+            sessions);
+        Assert.Equal(
+            ["IX_Sessions_ExpiresAt", "IX_Sessions_UserId"],
+            await database.ColumnAsync("SELECT name FROM sys.indexes WHERE object_id = OBJECT_ID('[identity].Sessions') AND is_primary_key = 0 AND name IS NOT NULL ORDER BY name"));
+        Assert.Equal(
+            ["FK_Sessions_Users_UserId NO_ACTION"],
+            await database.ColumnAsync("SELECT CONCAT(name COLLATE DATABASE_DEFAULT, ' ', delete_referential_action_desc COLLATE DATABASE_DEFAULT) FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID('[identity].Sessions')"));
     }
 
     [Fact]
@@ -249,7 +274,7 @@ public sealed class IdentitySchemaTests(IdentityDatabase database) : IAsyncLifet
     {
         string[] types =
         [
-            "LoginSucceeded", "LoginFailed", "LockedOut", "PasswordResetRequested", "PasswordResetCompleted",
+            "LoginSucceeded", "LoginFailed", "LockedOut", "Logout", "PasswordResetRequested", "PasswordResetCompleted",
             "InvitationSent", "InvitationAccepted", "RoleChanged", "UserDeactivated", "UserReactivated",
         ];
         foreach (var type in types)

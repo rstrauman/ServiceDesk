@@ -25,7 +25,7 @@ The app has **three areas**, each lazy-loaded (ARCHITECTURE §2.6), plus public 
 | **Admin** | `/admin` | Admin | Desktop-first, forms and tables |
 
 **After login:**
-- Requesters go to `/portal`. Staff with Agent or Team Lead go to `/workspace`. Admin-only staff go to `/admin`.
+- Requesters go to `/portal`. Staff with Agent or Team Lead go to `/workspace`. Admin-only staff go to `/admin`. Staff with no role go to `/no-access` (P-8, D-051).
 - If the login carried a `returnUrl` (e.g. from an email link), that URL wins **if** the user can open it.
 
 **Combined roles (D-009):** users with access to more than one area get an **area switcher** in the user menu.
@@ -71,6 +71,7 @@ The **API** column refers to the sections of `API_CONTRACTS.md`.
 | P-5 | `/forgot-password` → `/reset-password` | Request and set a new password | §2 | The reset page shows password rules. Success goes to sign in. |
 | P-6 | `/invite/:token` | Accept invitation | §2 invitations | Email is prefilled and read-only. The user sets a name and password, then is signed in to their home area. Invalid or expired links get a "Ask your administrator for a new invite" message. |
 | P-7 | `**` | Not found | — | Also used for tickets that are invisible to the caller (404) |
+| P-8 | `/no-access` | No access yet | §2 me, logout | For a signed-in staff account with no role (D-051): "Your account doesn't have access to any area yet. Ask your administrator to assign a role." Has a Sign out button. |
 
 ### 3.2 Requester portal
 

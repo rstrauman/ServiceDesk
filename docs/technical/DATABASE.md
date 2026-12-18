@@ -77,7 +77,7 @@ Index: unique `TokenHash`. Filtered index on `Email WHERE AcceptedAt IS NULL AND
 | Column | Type |
 |---|---|
 | `Id` | bigint PK |
-| `EventType` | varchar(40) (`LoginSucceeded`, `LoginFailed`, `LockedOut`, `PasswordResetRequested`, `PasswordResetCompleted`, `InvitationSent`, `InvitationAccepted`, `RoleChanged`, `UserDeactivated`, `UserReactivated`) |
+| `EventType` | varchar(40) (`LoginSucceeded`, `LoginFailed`, `LockedOut`, `Logout`, `PasswordResetRequested`, `PasswordResetCompleted`, `InvitationSent`, `InvitationAccepted`, `RoleChanged`, `UserDeactivated`, `UserReactivated`) |
 | `ActorUserId`, `TargetUserId` | uniqueidentifier NULL |
 | `OccurredAt` | datetime2(3) |
 | `IpAddress` | varchar(45) NULL (IPv6) | NULL only for events with no web request, such as seeders (D-049) |
@@ -88,6 +88,20 @@ Index: unique `TokenHash`. Filtered index on `Email WHERE AcceptedAt IS NULL AND
 - Failed logins for unknown emails are stored with `TargetUserId = NULL`. To avoid storing typed passwords by mistake, only a **keyed hash** (HMAC-SHA256 with a server secret kept outside the database) of the email goes in `Details` (D-049).
 
 ---
+
+### `identity.Sessions` (D-052)
+
+Server-side sign-in sessions. The cookie holds only a random session key, and the session lives here. Sign-out deletes the row, so a copied cookie stops working at once.
+
+| Column | Type | Rules |
+|---|---|---|
+| `Id` | binary(32) PK | SHA-256 of the session key. The raw key exists only inside the encrypted cookie. |
+| `UserId` | uniqueidentifier | FK → `Users`, NO ACTION |
+| `Ticket` | varbinary(max) | The authentication ticket, encrypted with Data Protection |
+| `CreatedAt`, `LastSeenAt`, `ExpiresAt` | datetime2(3) | `ExpiresAt` slides: 8 hours, or 14 days with "Remember me" |
+
+- Indexes: (`UserId`), so every session of a user can be ended (password change, deactivation, role change); (`ExpiresAt`), for cleanup.
+- Expired rows are deleted by a daily job.
 
 ### `identity.DataProtectionKeys` (D-050)
 

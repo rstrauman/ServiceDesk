@@ -56,6 +56,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-049 | Identity: keyed hash for unknown-email audit entries; all valid email characters allowed in usernames; nullable audit IP | Approved | 2026-12-17 |
 | D-050 | Data Protection keys stored in SQL Server (`identity.DataProtectionKeys`) | Approved | 2026-12-18 |
 | D-051 | Staff with no role sign in to a "No access yet" page (P-8) | Approved | 2026-12-18 |
+| D-052 | Server-side sessions (`identity.Sessions`); sign-out is audited | Approved | 2026-12-18 |
 
 ---
 
@@ -637,4 +638,18 @@ Also clarified in DATABASE §6: `Attempts` counts every attempt, the successful 
 - *Decision:* the sign-in succeeds and the user lands on a new screen, P-8 `/no-access`: "Your account doesn't have access to any area yet. Ask your administrator to assign a role." It has a Sign out button. The API still refuses every area endpoint for this user.
 - *Alternative rejected:* refusing the sign-in with the generic error. Users couldn't tell that their password works and only the role is missing.
 - Amends SCREENS §1 and §3.1. Also adds the `invalid-credentials` row to API_CONTRACTS §1.3, which §2 already used.
+
+## D-052 — Server-side sessions; sign-out audited
+
+**Status:** Approved (2026-12-18) by the Product Owner, at the review of #12.
+
+1. **Sessions are stored on the server.**
+   - *Problem:* with the default cookie, the encrypted cookie holds the whole session. Sign-out only deletes it from the browser, so a copy keeps working until it expires: up to 8 hours, or 14 days with "Remember me". OWASP ASVS V3.3.1 and the #12 acceptance criteria require sign-out to end the session on the server.
+   - *Decision:* the cookie holds only a random session key, through an `ITicketStore`. The session lives in the new table `identity.Sessions`, keyed by the SHA-256 of that key, with the ticket encrypted by Data Protection.
+     - Sign-out deletes the row.
+     - Password change, role change and deactivation can end every session of a user.
+     - Expired rows are deleted daily.
+   - *Alternative rejected:* rotating the security stamp on sign-out. A copied cookie would still work for up to 5 minutes, and signing out on one device would sign the user out everywhere.
+   - Amends DATABASE §2 and SECURITY §1.
+2. **Sign-out is audited.** A new `Logout` event type in `AuthAuditLog`. Amends DATABASE §2 and SECURITY §3.
 

@@ -65,6 +65,47 @@ public sealed class CredentialPolicyTests : IDisposable
         Assert.True(Users.SupportsUserEmail);
     }
 
+    // D-049: the user name is the email, so every ASCII email character is allowed.
+    [Theory]
+    [InlineData("o'brien@example.com")]
+    [InlineData("a&b@example.com")]
+    [InlineData("x!#$%*+-/=?^_`{|}~.y@example.com")]
+    public async Task D049_user_names_accept_email_specials(string email)
+    {
+        var user = User.CreateStaff(email, "Someone", new FixedTimeProvider());
+
+        var errors = await ValidateUserAsync(user);
+
+        Assert.Empty(errors);
+    }
+
+    [Theory]
+    [InlineData("zoë@example.com")]
+    [InlineData("a b@example.com")]
+    [InlineData("名前@example.com")]
+    public async Task D049_user_names_reject_non_ASCII_and_spaces(string email)
+    {
+        var user = User.CreateStaff(email, "Someone", new FixedTimeProvider());
+
+        var errors = await ValidateUserAsync(user);
+
+        Assert.Contains("InvalidUserName", errors);
+    }
+
+    /// <summary>Identity's user validators (the database looks empty: no name or email is taken).</summary>
+    private async Task<List<string>> ValidateUserAsync(User user)
+    {
+        user.NormalizedUserName = Users.NormalizeName(user.UserName);
+        user.NormalizedEmail = Users.NormalizeEmail(user.Email);
+        var errors = new List<string>();
+        foreach (var validator in Users.UserValidators)
+        {
+            errors.AddRange((await validator.ValidateAsync(Users, user)).Errors.Select(e => e.Code));
+        }
+
+        return errors;
+    }
+
     public void Dispose()
     {
         _scope.Dispose();

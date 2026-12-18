@@ -263,6 +263,8 @@ namespace ServiceDesk.Identity.Infrastructure.Migrations
                     b.ToTable("Invitations", "identity", t =>
                         {
                             t.HasCheckConstraint("CK_Invitations_Kind", "[Kind] IN ('Requester', 'Staff')");
+
+                            t.HasCheckConstraint("CK_Invitations_KindRolesOrganization", "([Kind] = 'Staff' AND [Roles] IS NOT NULL AND [OrganizationId] IS NULL) OR ([Kind] = 'Requester' AND [Roles] IS NULL)");
                         });
                 });
 

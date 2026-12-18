@@ -198,6 +198,34 @@ public sealed class IdentitySchemaTests(IdentityDatabase database) : IAsyncLifet
         Assert.Contains("CK_Invitations_Kind", error.Message, StringComparison.Ordinal);
     }
 
+    // Security review finding 4: staff invitations carry roles and no organization; requester invitations no roles.
+    [Theory]
+    [InlineData("Staff", "Agent", null)]
+    [InlineData("Staff", "Agent,TeamLead", null)]
+    [InlineData("Requester", null, null)]
+    [InlineData("Requester", null, 12)]
+    public async Task B011_invitation_kind_roles_and_organization_combinations_that_fit_are_accepted(string kind, string? roles, int? organizationId)
+    {
+        var admin = await database.InsertUserAsync("admin@example.test");
+
+        Assert.Equal(1, await InsertInvitationAsync(admin, RandomHash(), kind, roles, organizationId));
+    }
+
+    [Theory]
+    [InlineData("Staff", null, null)] // staff without roles
+    [InlineData("Staff", "Agent", 12)] // staff with an organization
+    [InlineData("Requester", "Agent", null)] // requester with roles
+    [InlineData("Requester", "Agent", 12)]
+    public async Task B011_database_rejects_an_invitation_whose_roles_or_organization_do_not_fit_its_kind(string kind, string? roles, int? organizationId)
+    {
+        var admin = await database.InsertUserAsync("admin@example.test");
+
+        var error = await Assert.ThrowsAsync<SqlException>(() => InsertInvitationAsync(admin, RandomHash(), kind, roles, organizationId));
+
+        Assert.Equal(_constraintViolation, error.Number);
+        Assert.Contains("CK_Invitations_KindRolesOrganization", error.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task B011_audit_log_accepts_each_event_type_with_json_details_and_rejects_others()
     {
@@ -236,15 +264,19 @@ public sealed class IdentitySchemaTests(IdentityDatabase database) : IAsyncLifet
         Assert.Contains("OccurredAt", indexes);
     }
 
-    private Task<int> InsertInvitationAsync(Guid createdBy, byte[] tokenHash, string kind = "Staff") =>
+    private Task<int> InsertInvitationAsync(Guid createdBy, byte[] tokenHash, string kind = "Staff", string? roles = "Agent", int? organizationId = null) =>
         database.ExecuteAsync(
             """
-            INSERT INTO [identity].Invitations (Email, Kind, Roles, TokenHash, ExpiresAt, CreatedById, CreatedAt)
-            VALUES ('invitee@example.test', @kind, 'Agent', @hash, DATEADD(day, 7, SYSUTCDATETIME()), @by, SYSUTCDATETIME())
+            INSERT INTO [identity].Invitations (Email, Kind, Roles, OrganizationId, TokenHash, ExpiresAt, CreatedById, CreatedAt)
+            VALUES ('invitee@example.test', @kind, @roles, @org, @hash, DATEADD(day, 7, SYSUTCDATETIME()), @by, SYSUTCDATETIME())
             """,
             ("@kind", kind),
+            ("@roles", (object?)roles ?? DBNull.Value),
+            ("@org", (object?)organizationId ?? DBNull.Value),
             ("@hash", tokenHash),
             ("@by", createdBy));
+
+    private static byte[] RandomHash() => System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
 
     private Task<int> InsertAuditAsync(string eventType, string? details) =>
         database.ExecuteAsync(

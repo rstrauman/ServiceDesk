@@ -124,29 +124,45 @@ public sealed class IdentitySeedingTests(IdentityDatabase database) : IAsyncLife
         AssertNoSecretIn(factory.Logs);
     }
 
-    [Fact]
-    public async Task D047_a_password_in_appsettings_stops_startup_without_revealing_it()
+    // Checked right after Build() (ValidateIdentityModule), so the reason surfaces from Program and nothing is seeded.
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")] // Security review finding 2: turning seeding off doesn't skip the check.
+    public async Task D047_a_password_in_appsettings_stops_startup_without_revealing_it(string seedingEnabled)
     {
         var folder = System.IO.Directory.CreateTempSubdirectory("sd-identity-appsettings-");
         try
         {
             var file = Path.Combine(folder.FullName, "appsettings.Production.json");
             await File.WriteAllTextAsync(file, $$"""{ "Seeding": { "Admin": { "Password": "{{_password}}" } } }""", Ct);
-            await using var factory = Factory(_admin);
+            await using var factory = Factory(new(_admin) { ["Seeding:Enabled"] = seedingEnabled });
             await using var withFile = factory.WithWebHostBuilder(b => b.ConfigureAppConfiguration(c => c.AddJsonFile(file)));
 
             var error = Assert.ThrowsAny<Exception>(() => withFile.CreateClient());
 
-            Assert.Contains(Flatten(error), e => e.Message.Contains("FirstAdminConfigurationException", StringComparison.Ordinal));
-            var refused = Assert.Single(SeederLogs(factory), e => e.Level == LogLevel.Critical);
-            Assert.Contains("Seeding:Admin:Password is set in appsettings.Production.json", refused.Message, StringComparison.Ordinal);
-            Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users"));
-            AssertNoSecretIn(factory.Logs, error);
+            Assert.Contains(Flatten(error), e => e.GetType().Name == "FirstAdminConfigurationException"
+                && e.Message.StartsWith("Seeding:Admin:Password is set in appsettings.Production.json.", StringComparison.Ordinal));
+            Assert.Empty(SeederLogs(factory));
+            Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Roles"));
+            AssertNoSecretIn(factory.Logs, error, expectLogs: false);
         }
         finally
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    // D-049: the user name is the email, so emails with RFC 5322 specials get an account.
+    [Theory]
+    [InlineData("o'brien@example.com")]
+    [InlineData("a&b@example.com")]
+    public async Task D049_an_admin_whose_email_has_specials_is_created(string email)
+    {
+        await using var factory = Factory(new(_admin) { ["Seeding:Admin:Email"] = email });
+        using var client = factory.CreateClient();
+
+        Assert.Equal([email], await database.ColumnAsync("SELECT UserName FROM [identity].Users"));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].UserRoles"));
     }
 
     [Theory]
@@ -190,15 +206,34 @@ public sealed class IdentitySeedingTests(IdentityDatabase database) : IAsyncLife
     }
 
     /// <summary>The real Program on the test database, with the Identity seeders (and only the modules' seeders).</summary>
-    private SeedingHostFactory Factory(Dictionary<string, string?>? settings = null) =>
-        new(database.ConnectionString, _ => { }, settings is null ? null : new(settings), keepModuleSeeders: true);
+    /// Seeding:Admin starts blank, so a developer's own user-secrets can't change what a test sees.
+    private SeedingHostFactory Factory(Dictionary<string, string?>? settings = null)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["Seeding:Admin:Email"] = string.Empty,
+            ["Seeding:Admin:DisplayName"] = string.Empty,
+            ["Seeding:Admin:Password"] = string.Empty,
+        };
+        foreach (var (key, value) in settings ?? [])
+        {
+            values[key] = value;
+        }
+
+        return new(database.ConnectionString, _ => { }, values, keepModuleSeeders: true);
+    }
 
     private static IEnumerable<LogEntry> SeederLogs(SeedingHostFactory factory) =>
         factory.Logs.Entries.Where(e => e.Category == _seederCategory);
 
-    private static void AssertNoSecretIn(CapturingLoggerProvider logs, Exception? error = null, string secret = _password)
+    /// <param name="expectLogs">False when startup stops before anything logs (the check right after Build()).</param>
+    private static void AssertNoSecretIn(CapturingLoggerProvider logs, Exception? error = null, string secret = _password, bool expectLogs = true)
     {
-        Assert.NotEmpty(logs.Entries);
+        if (expectLogs)
+        {
+            Assert.NotEmpty(logs.Entries);
+        }
+
         Assert.All(logs.Entries, e =>
         {
             Assert.DoesNotContain(secret, e.Message, StringComparison.Ordinal);

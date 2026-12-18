@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using ServiceDesk.Identity.Application;
 using ServiceDesk.Identity.Domain;
+using ServiceDesk.Identity.Infrastructure.Secrets;
 using ServiceDesk.SharedKernel.Seeding;
 
 namespace ServiceDesk.Identity.Infrastructure.Seeding;
@@ -83,7 +84,7 @@ internal sealed partial class FirstAdminSeeder(
         }
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        Check(await users.CreateAsync(admin, settings.Password), "Creating the first admin");
+        Check(await users.CreateAsync(admin, settings.RevealPassword()), "Creating the first admin");
         Check(await users.AddToRoleAsync(admin, nameof(StaffRole.Admin)), "Giving the first admin the Admin role");
         await transaction.CommitAsync(cancellationToken);
         LogCreated(admin.Id);
@@ -119,7 +120,7 @@ internal sealed partial class FirstAdminSeeder(
         var errors = new List<string>();
         foreach (var validator in users.PasswordValidators)
         {
-            var result = await validator.ValidateAsync(users, admin, settings.Password);
+            var result = await validator.ValidateAsync(users, admin, settings.RevealPassword());
             errors.AddRange(result.Errors.Select(e => e.Code));
         }
 

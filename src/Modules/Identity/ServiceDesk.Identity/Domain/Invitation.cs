@@ -61,7 +61,7 @@ internal sealed class Invitation
     public DateTime CreatedAt { get; private set; }
 
     public IReadOnlyList<StaffRole> StaffRoles =>
-        Roles is null ? [] : [.. Roles.Split(',').Select(Enum.Parse<StaffRole>)];
+        Roles is null ? [] : [.. Roles.Split(',').Select(StaffRoleNames.Parse)];
 
     /// <summary>Invites a staff member with at least one role.</summary>
     public static IssuedInvitation IssueStaff(string email, IReadOnlyCollection<StaffRole> roles, UserId createdBy, TimeProvider time)
@@ -98,13 +98,13 @@ internal sealed class Invitation
 
 /// <summary>
 /// A new invitation and its raw token, which exists only here: put it in the invitation email and drop it. Persist
-/// <see cref="Invitation"/> only. <see cref="ToString"/> never shows the token.
+/// <see cref="Invitation"/> only. The token is behind a method, so serializers, loggers and debuggers never show it.
 /// </summary>
 internal sealed class IssuedInvitation(Invitation invitation, string token)
 {
     public Invitation Invitation { get; } = invitation;
 
-    public string Token { get; } = token;
+    public string RevealToken() => token;
 
     public override string ToString() => nameof(IssuedInvitation);
 }

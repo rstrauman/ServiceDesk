@@ -6,7 +6,7 @@ using ServiceDesk.SharedKernel.Ids;
 namespace ServiceDesk.Identity.Infrastructure;
 
 /// <summary>Adds audit entries to the Identity unit of work; the caller saves.</summary>
-internal sealed class AuthAuditWriter(IdentityDbContext db, TimeProvider time) : IAuthAuditWriter
+internal sealed class AuthAuditWriter(IdentityDbContext db, TimeProvider time, AuditEmailHashKey emailHashKey) : IAuthAuditWriter
 {
     public AuthAuditEntry LoginSucceeded(UserId user, IPAddress? ipAddress) =>
         Add(AuthAuditEventType.LoginSucceeded, actor: user, target: user, ipAddress);
@@ -15,7 +15,7 @@ internal sealed class AuthAuditWriter(IdentityDbContext db, TimeProvider time) :
         Add(AuthAuditEventType.LoginFailed, actor: null, target: user, ipAddress);
 
     public AuthAuditEntry LoginFailedForUnknownEmail(string attemptedEmail, IPAddress? ipAddress) =>
-        Add(AuthAuditEventType.LoginFailed, actor: null, target: null, ipAddress, UnknownEmailDetails.For(attemptedEmail));
+        Add(AuthAuditEventType.LoginFailed, actor: null, target: null, ipAddress, UnknownEmailDetails.For(attemptedEmail, emailHashKey));
 
     public AuthAuditEntry LockedOut(UserId user, IPAddress? ipAddress) =>
         Add(AuthAuditEventType.LockedOut, actor: null, target: user, ipAddress);

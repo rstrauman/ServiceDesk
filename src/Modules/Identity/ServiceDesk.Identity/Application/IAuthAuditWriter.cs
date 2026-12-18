@@ -16,7 +16,7 @@ internal interface IAuthAuditWriter
 
     AuthAuditEntry LoginFailed(UserId user, IPAddress? ipAddress);
 
-    /// <summary>A failed login for an email with no account: no target user, and only the email's hash.</summary>
+    /// <summary>A failed login for an email with no account: no target user, and only the email's keyed hash (D-049).</summary>
     AuthAuditEntry LoginFailedForUnknownEmail(string attemptedEmail, IPAddress? ipAddress);
 
     AuthAuditEntry LockedOut(UserId user, IPAddress? ipAddress);

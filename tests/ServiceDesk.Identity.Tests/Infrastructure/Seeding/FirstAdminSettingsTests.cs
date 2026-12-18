@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using ServiceDesk.Identity.Infrastructure.Secrets;
 using ServiceDesk.Identity.Infrastructure.Seeding;
 
 namespace ServiceDesk.Identity.Tests.Infrastructure.Seeding;
@@ -61,7 +62,7 @@ public sealed class FirstAdminSettingsTests : IDisposable
         var settings = FirstAdminSettings.Read(configuration, UserSecretsRoot);
 
         Assert.NotNull(settings);
-        Assert.Equal(_password, settings.Password);
+        Assert.Equal(_password, settings.RevealPassword());
         Assert.Equal("admin@example.test", settings.Email);
         Assert.Equal("Ada Admin", settings.DisplayName);
         Assert.DoesNotContain(_password, settings.ToString(), StringComparison.Ordinal);
@@ -87,7 +88,7 @@ public sealed class FirstAdminSettingsTests : IDisposable
         {
             var configuration = new ConfigurationBuilder().AddEnvironmentVariables(prefix).Build();
 
-            Assert.Equal(_password, FirstAdminSettings.Read(configuration, UserSecretsRoot)?.Password);
+            Assert.Equal(_password, FirstAdminSettings.Read(configuration, UserSecretsRoot)?.RevealPassword());
         }
         finally
         {
@@ -101,7 +102,7 @@ public sealed class FirstAdminSettingsTests : IDisposable
     {
         var configuration = Memory(new() { ["Seeding:Admin:Password"] = _password });
 
-        Assert.Equal(_password, FirstAdminSettings.Read(configuration, UserSecretsRoot)?.Password);
+        Assert.Equal(_password, FirstAdminSettings.Read(configuration, UserSecretsRoot)?.RevealPassword());
     }
 
     [Fact]

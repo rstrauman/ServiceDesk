@@ -5,7 +5,8 @@ namespace ServiceDesk.Identity.Application;
 
 /// <summary>
 /// The SECURITY §2.2 credential policy (D-015), applied to ASP.NET Core Identity once, here: 12–128 characters with
-/// no composition rules (NIST SP 800-63B), lockout after 5 failures for 15 minutes (on for new users), unique email.
+/// no composition rules (NIST SP 800-63B), lockout after 5 failures for 15 minutes (on for new users), unique email,
+/// and user names (the email) limited to the characters of an ASCII email address (D-049).
 /// </summary>
 internal static class CredentialPolicy
 {
@@ -14,6 +15,13 @@ internal static class CredentialPolicy
     public const int MaxFailedAccessAttempts = 5;
 
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// The user name is the email (D-049): ASCII letters and digits, the RFC 5322 <c>atext</c> specials, <c>.</c> and
+    /// <c>@</c>. Spaces and non-ASCII characters stay out.
+    /// </summary>
+    public const string UserNameCharacters =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" + "!#$%&'*+-/=?^_`{|}~" + ".@";
 
     public static void Configure(IdentityOptions options)
     {
@@ -31,6 +39,7 @@ internal static class CredentialPolicy
         options.Lockout.AllowedForNewUsers = true;
 
         options.User.RequireUniqueEmail = true;
+        options.User.AllowedUserNameCharacters = UserNameCharacters;
     }
 }
 

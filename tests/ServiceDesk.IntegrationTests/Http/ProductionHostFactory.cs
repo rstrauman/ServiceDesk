@@ -48,7 +48,7 @@ public sealed class ProductionHostFactory : WebApplicationFactory<Program>
     public string FileRoot => _fileRoot;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot);
+        builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot).UseTestSecrets();
 
     protected override void Dispose(bool disposing)
     {

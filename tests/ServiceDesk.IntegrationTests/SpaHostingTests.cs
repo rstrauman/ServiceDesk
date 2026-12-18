@@ -63,7 +63,7 @@ public sealed class SpaHostingTests(SpaHostingTests.SpaFactory factory) : IClass
             File.WriteAllText(Path.Combine(_webRoot, "index.html"), $"<!doctype html><html><body>{_indexMarker}</body></html>");
 
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-            builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot);
+            builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot).UseTestSecrets();
 
         protected override void Dispose(bool disposing)
         {

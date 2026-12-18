@@ -4,7 +4,7 @@ using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.Configuration.UserSecrets;
 
-namespace ServiceDesk.Identity.Infrastructure.Seeding;
+namespace ServiceDesk.Identity.Infrastructure.Secrets;
 
 /// <summary>Where a configuration value came from.</summary>
 internal enum ConfigurationOriginKind
@@ -49,6 +49,27 @@ internal static class ConfigurationOrigins
         var found = new List<ConfigurationOrigin>();
         Collect(root, key, userSecretsRoot, found);
         return found;
+    }
+
+    /// <summary>Where a secret may come from (SECURITY §5, D-047, D-049): never a file anyone could commit.</summary>
+    public static readonly IReadOnlySet<ConfigurationOriginKind> SecretOrigins = new HashSet<ConfigurationOriginKind>
+    {
+        ConfigurationOriginKind.EnvironmentVariables,
+        ConfigurationOriginKind.UserSecrets,
+        ConfigurationOriginKind.InMemory,
+    };
+
+    /// <summary>
+    /// The sources (names safe to log) that hold a non-empty <paramref name="key"/> but may not hold a secret: any
+    /// configuration file except user-secrets, the command line, or an unknown provider. Includes sources whose
+    /// value a later one overrides. Throws <paramref name="refuse"/>'s exception if the providers can't be inspected.
+    /// </summary>
+    public static IReadOnlyList<string> DisallowedSecretSources(IConfiguration configuration, string key, string? userSecretsRoot, Func<string, Exception> refuse)
+    {
+        ArgumentNullException.ThrowIfNull(refuse);
+        var origins = Find(configuration, key, userSecretsRoot)
+            ?? throw refuse($"The source of {key} can't be checked: the configuration is not a configuration root.");
+        return [.. origins.Where(o => !SecretOrigins.Contains(o.Kind)).Select(o => o.Name).Distinct()];
     }
 
     /// <summary>The user-secrets folder of this machine and user (see <see cref="PathHelper"/>), or null if there is none.</summary>

@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 using ServiceDesk.Identity.Domain;
 using ServiceDesk.Identity.Infrastructure;
 using ServiceDesk.SharedKernel.Persistence;
@@ -35,23 +37,25 @@ internal static class TestContexts
 
 /// <summary>
 /// Configures the module's context the way the Host does, but on a server that does not exist: enough to build
-/// Identity's services and the model, never to touch a database.
+/// Identity's services and the model. Queries are answered as if the database were empty; nothing connects.
 /// </summary>
 internal sealed class OfflineDatabaseProvider : IModuleDatabaseProvider
 {
     public void Configure(DbContextOptionsBuilder options, string schema) =>
-        options.UseSqlServer("Server=unused.invalid;Database=unused", sql => sql.UseCompatibilityLevel(170));
+        options.UseSqlServer("Server=unused.invalid;Database=unused", sql => sql.UseCompatibilityLevel(170))
+            .AddInterceptors(new CapturingInterceptor(typeof(int)));
 }
 
 internal static class IdentityServices
 {
     /// <summary>The Identity module as the Host registers it, without a database.</summary>
-    public static ServiceProvider Build(IConfiguration? configuration = null)
+    public static ServiceProvider Build(IConfiguration? configuration = null, string environment = "Development")
     {
         configuration ??= new ConfigurationBuilder().Build();
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddSingleton(configuration); // Every host registers its configuration; the first-admin seeder reads it.
+        services.AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = environment });
         services.AddSingleton<IModuleDatabaseProvider, OfflineDatabaseProvider>();
         services.AddIdentityModule(configuration);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
@@ -72,8 +76,8 @@ internal static class IdentityServices
 
 /// <summary>
 /// Records every command EF Core sends to SQL Server, with its parameter values, and answers it without a server:
-/// the connection is never opened, and each command gets a one-row result holding the generated key. What it
-/// records is exactly what would reach the database.
+/// the connection is never opened; an INSERT gets a one-row result holding the generated key, and a query gets no
+/// rows. What it records is exactly what would reach the database.
 /// </summary>
 internal sealed class CapturingInterceptor(Type keyType) : DbCommandInterceptor, IDbConnectionInterceptor
 {
@@ -99,7 +103,10 @@ internal sealed class CapturingInterceptor(Type keyType) : DbCommandInterceptor,
 
         using var table = new DataTable();
         table.Columns.Add("Id", keyType);
-        table.Rows.Add(Convert.ChangeType(_nextKey++, keyType, System.Globalization.CultureInfo.InvariantCulture));
+        if (command.CommandText.Contains("INSERT", StringComparison.Ordinal))
+        {
+            table.Rows.Add(Convert.ChangeType(_nextKey++, keyType, System.Globalization.CultureInfo.InvariantCulture));
+        }
         return table.CreateDataReader();
     }
 }

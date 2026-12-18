@@ -91,6 +91,9 @@ public sealed class IdentityModelTests
         var byEmail = invitations.GetIndexes().Single(i => i.Properties.Single().Name == nameof(Invitation.Email));
         Assert.False(byEmail.IsUnique);
         Assert.Equal("[AcceptedAt] IS NULL AND [RevokedAt] IS NULL", byEmail.GetFilter());
+        Assert.Equal(
+            ["CK_Invitations_Kind", "CK_Invitations_KindRolesOrganization"],
+            invitations.GetCheckConstraints().Select(c => c.Name!).Order(StringComparer.Ordinal));
     }
 
     [Fact]

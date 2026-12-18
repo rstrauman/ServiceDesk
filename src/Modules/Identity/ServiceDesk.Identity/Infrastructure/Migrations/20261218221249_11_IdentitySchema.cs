@@ -141,6 +141,7 @@ namespace ServiceDesk.Identity.Infrastructure.Migrations
                 {
                     table.PrimaryKey("PK_Invitations", x => x.Id);
                     table.CheckConstraint("CK_Invitations_Kind", "[Kind] IN ('Requester', 'Staff')");
+                    table.CheckConstraint("CK_Invitations_KindRolesOrganization", "([Kind] = 'Staff' AND [Roles] IS NOT NULL AND [OrganizationId] IS NULL) OR ([Kind] = 'Requester' AND [Roles] IS NULL)");
                     table.ForeignKey(
                         name: "FK_Invitations_Users_CreatedById",
                         column: x => x.CreatedById,

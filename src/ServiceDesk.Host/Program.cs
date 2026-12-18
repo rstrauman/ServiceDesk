@@ -3,6 +3,7 @@ using ServiceDesk.Host.Files;
 using ServiceDesk.Host.Http;
 using ServiceDesk.Host.Outbox;
 using ServiceDesk.Host.Persistence;
+using ServiceDesk.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +22,7 @@ app.ValidateLocalFileStorage();
 
 // Fails here if Database or Seeding settings are invalid, or a module DbContext is registered wrongly.
 app.ValidateServiceDeskDatabase();
+app.ValidateIdentityModule(); // D-047/D-049 secrets: the audit email key and where the first-admin password comes from.
 
 // Also serves the built Angular app from wwwroot (ARCHITECTURE §3.1), before routing and authorization.
 app.UseServiceDeskHttp();

@@ -125,14 +125,14 @@ public sealed class InvitationTests
     public void The_raw_token_is_returned_once_and_the_invitation_holds_only_its_hash()
     {
         var issued = Invitation.IssueStaff("agent@example.test", [StaffRole.Agent], _admin, _time);
-        var raw = Base64Url.DecodeFromChars(issued.Token);
+        var raw = Base64Url.DecodeFromChars(issued.RevealToken());
 
         Assert.Equal(SHA256.HashData(raw), issued.Invitation.TokenHash);
         Assert.NotEqual(raw, issued.Invitation.TokenHash);
-        Assert.DoesNotContain(issued.Token, issued.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(issued.RevealToken(), issued.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain(
             typeof(Invitation).GetProperties(),
-            p => p.PropertyType == typeof(string) && issued.Token.Equals(p.GetValue(issued.Invitation)));
+            p => p.PropertyType == typeof(string) && issued.RevealToken().Equals(p.GetValue(issued.Invitation)));
     }
 
     [Fact]
@@ -197,16 +197,35 @@ public sealed class AuthAuditEntryTests
         Assert.True(formatted!.Length <= AuthAuditEntry.IpAddressMaxLength);
     }
 
+    private static readonly AuditEmailHashKey _keyA = new(Enumerable.Repeat((byte)0xA1, 32).ToArray());
+    private static readonly AuditEmailHashKey _keyB = new(Enumerable.Repeat((byte)0xB2, 32).ToArray());
+
     [Fact]
-    public void An_unknown_email_is_kept_only_as_the_SHA256_of_its_normalized_form()
+    public void D049_an_unknown_email_is_kept_only_as_the_keyed_HMAC_of_its_normalized_form()
     {
-        var details = UnknownEmailDetails.For("  Someone@Example.TEST ");
+        var details = UnknownEmailDetails.For("  Someone@Example.TEST ", _keyA);
         var json = JsonSerializer.Serialize(details);
 
-        var expected = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes("SOMEONE@EXAMPLE.TEST")));
-        Assert.Equal(expected, details.EmailSha256);
-        Assert.Equal(details, UnknownEmailDetails.For("someone@example.test"));
+        var normalized = Encoding.UTF8.GetBytes("SOMEONE@EXAMPLE.TEST");
+        Assert.Equal(Convert.ToHexStringLower(HMACSHA256.HashData(Enumerable.Repeat((byte)0xA1, 32).ToArray(), normalized)), details.EmailHmac);
         Assert.DoesNotContain("example", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(Convert.ToHexStringLower(SHA256.HashData(normalized)), json, StringComparison.Ordinal);
+        Assert.DoesNotContain(Convert.ToHexString(SHA256.HashData(normalized)), json, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void D049_the_same_key_gives_a_stable_hash_and_another_key_a_different_one()
+    {
+        Assert.Equal(UnknownEmailDetails.For("someone@example.test", _keyA), UnknownEmailDetails.For("SOMEONE@example.test ", _keyA));
+        Assert.NotEqual(UnknownEmailDetails.For("someone@example.test", _keyA).EmailHmac, UnknownEmailDetails.For("someone@example.test", _keyB).EmailHmac);
+    }
+
+    [Fact]
+    public void D049_a_key_is_at_least_32_bytes_and_never_shown()
+    {
+        Assert.Throws<ArgumentException>(() => new AuditEmailHashKey(new byte[31]));
+        Assert.Equal("AuditEmailHashKey", _keyA.ToString());
+        Assert.Empty(typeof(AuditEmailHashKey).GetProperties()); // Nothing a serializer or logger could read.
     }
 
     [Fact]

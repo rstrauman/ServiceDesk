@@ -8,9 +8,14 @@ namespace ServiceDesk.Identity.Infrastructure.Configurations;
 /// <summary><c>identity.Invitations</c> (DATABASE §2).</summary>
 internal sealed class InvitationConfiguration : IEntityTypeConfiguration<Invitation>
 {
+    /// <summary>Staff invitations carry roles and no organization; requester invitations carry no roles.</summary>
+    public const string KindRolesOrganizationCheck = "CK_Invitations_KindRolesOrganization";
+
     public void Configure(EntityTypeBuilder<Invitation> builder)
     {
-        builder.ToTable("Invitations");
+        builder.ToTable("Invitations", t => t.HasCheckConstraint(
+            KindRolesOrganizationCheck,
+            "([Kind] = 'Staff' AND [Roles] IS NOT NULL AND [OrganizationId] IS NULL) OR ([Kind] = 'Requester' AND [Roles] IS NULL)"));
         builder.HasKey(i => i.Id);
         builder.Property(i => i.Id).ValueGeneratedOnAdd();
         builder.Property(i => i.Email).HasMaxLength(Invitation.EmailMaxLength);

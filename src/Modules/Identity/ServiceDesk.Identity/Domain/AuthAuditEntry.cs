@@ -29,20 +29,54 @@ internal enum AuthAuditEventType
 /// </summary>
 internal abstract record AuthAuditDetails;
 
-/// <summary>A failed login for an email that has no account: only the email's SHA-256 is kept (DATABASE §2).</summary>
+/// <summary>
+/// A failed login for an email that has no account: only a keyed hash of the email is kept (DATABASE §2, D-049), so
+/// someone typing a password into the email field leaves nothing readable, and a leaked log can't be matched against
+/// a list of emails without the server key.
+/// </summary>
 internal sealed record UnknownEmailDetails : AuthAuditDetails
 {
-    private UnknownEmailDetails(string emailSha256) => EmailSha256 = emailSha256;
+    private UnknownEmailDetails(string emailHmac) => EmailHmac = emailHmac;
 
-    /// <summary>Lower-case hex SHA-256 of the trimmed, upper-cased (invariant) email.</summary>
-    public string EmailSha256 { get; }
+    /// <summary>Lower-case hex HMAC-SHA256 of the trimmed, upper-cased (invariant) email.</summary>
+    public string EmailHmac { get; }
 
-    public static UnknownEmailDetails For(string attemptedEmail)
+    public static UnknownEmailDetails For(string attemptedEmail, AuditEmailHashKey key)
     {
         ArgumentNullException.ThrowIfNull(attemptedEmail);
-        var normalized = attemptedEmail.Trim().ToUpperInvariant();
-        return new UnknownEmailDetails(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(normalized))));
+        ArgumentNullException.ThrowIfNull(key);
+        return new UnknownEmailDetails(key.Hash(attemptedEmail.Trim().ToUpperInvariant()));
     }
+}
+
+/// <summary>
+/// The server key for <see cref="UnknownEmailDetails"/> (D-049): at least 32 bytes, kept outside the database. It
+/// never appears in <see cref="ToString"/>.
+/// </summary>
+internal sealed class AuditEmailHashKey
+{
+    public const int MinimumLength = 32;
+
+    private readonly byte[] _key;
+
+    public AuditEmailHashKey(ReadOnlySpan<byte> key)
+    {
+        if (key.Length < MinimumLength)
+        {
+            throw new ArgumentException($"The key must be at least {MinimumLength} bytes.", nameof(key));
+        }
+
+        _key = key.ToArray();
+    }
+
+    /// <summary>Lower-case hex HMAC-SHA256 of <paramref name="value"/> (UTF-8).</summary>
+    public string Hash(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return Convert.ToHexStringLower(HMACSHA256.HashData(_key, Encoding.UTF8.GetBytes(value)));
+    }
+
+    public override string ToString() => nameof(AuditEmailHashKey);
 }
 
 /// <summary>A user's staff roles before and after a change.</summary>

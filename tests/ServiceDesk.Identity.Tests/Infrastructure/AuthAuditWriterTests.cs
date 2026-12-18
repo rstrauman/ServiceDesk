@@ -15,6 +15,8 @@ public sealed class AuthAuditWriterTests
     private static readonly UserId _admin = new(Guid.Parse("0a6c1b1e-0000-0000-0000-00000000000a"));
     private static readonly UserId _user = new(Guid.Parse("0a6c1b1e-0000-0000-0000-00000000000b"));
     private static readonly IPAddress _ip = IPAddress.Parse("198.51.100.20");
+    private static readonly byte[] _keyBytes = Enumerable.Range(1, 32).Select(i => (byte)i).ToArray();
+    private static readonly AuditEmailHashKey _key = new(_keyBytes);
 
     public static TheoryData<string, Guid?, Guid?> Events => new()
     {
@@ -94,7 +96,7 @@ public sealed class AuthAuditWriterTests
         const string typed = "Correct Horse Battery Staple";
         var capture = new CapturingInterceptor(typeof(long));
         await using var db = TestContexts.Create(capture);
-        var writer = new AuthAuditWriter(db, new FixedTimeProvider());
+        var writer = new AuthAuditWriter(db, new FixedTimeProvider(), _key);
 
         var entry = writer.LoginFailedForUnknownEmail(typed, _ip);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -102,8 +104,8 @@ public sealed class AuthAuditWriterTests
         Assert.Equal(AuthAuditEventType.LoginFailed, entry.EventType);
         Assert.Null(entry.TargetUserId);
         Assert.Null(entry.ActorUserId);
-        var hash = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(typed.ToUpperInvariant())));
-        Assert.Equal($$"""{"emailSha256":"{{hash}}"}""", entry.Details);
+        var hash = Convert.ToHexStringLower(HMACSHA256.HashData(_keyBytes, Encoding.UTF8.GetBytes(typed.ToUpperInvariant())));
+        Assert.Equal($$"""{"emailHmac":"{{hash}}"}""", entry.Details);
 
         var insert = Assert.Single(capture.Commands);
         Assert.Contains("INSERT INTO [identity].[AuthAuditLog]", insert.Sql, StringComparison.Ordinal);
@@ -119,16 +121,16 @@ public sealed class AuthAuditWriterTests
 
         Assert.Equal(["InvitationDetails", "RoleChangeDetails", "UnknownEmailDetails"], detailTypes.Select(t => t.Name).Order(StringComparer.Ordinal));
         var unknownEmail = typeof(UnknownEmailDetails);
-        Assert.All(unknownEmail.GetConstructors(), c => Assert.False(c.IsPublic || c.IsAssembly, "Only UnknownEmailDetails.For (which hashes) may create it."));
+        Assert.All(unknownEmail.GetConstructors(), c => Assert.False(c.IsPublic || c.IsAssembly, "Only UnknownEmailDetails.For (which hashes with the key) may create it."));
         Assert.DoesNotContain(
             typeof(IAuthAuditWriter).GetMethods().SelectMany(m => m.GetParameters()),
             p => p.ParameterType == typeof(string) && p.Name != "attemptedEmail");
-        Assert.Contains("emailSha256", JsonSerializer.Serialize(UnknownEmailDetails.For("x@example.test"), JsonSerializerOptions.Web), StringComparison.Ordinal);
+        Assert.Contains("emailHmac", JsonSerializer.Serialize(UnknownEmailDetails.For("x@example.test", _key), JsonSerializerOptions.Web), StringComparison.Ordinal);
     }
 
     private static (IdentityDbContext Db, AuthAuditWriter Writer) Create()
     {
         var db = TestContexts.Create();
-        return (db, new AuthAuditWriter(db, new FixedTimeProvider()));
+        return (db, new AuthAuditWriter(db, new FixedTimeProvider(), _key));
     }
 }

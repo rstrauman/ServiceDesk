@@ -25,7 +25,7 @@ public sealed class InvitationPersistenceTests
         var issued = kind == "Staff"
             ? Invitation.IssueStaff("agent@example.test", [StaffRole.Agent], _admin, new FixedTimeProvider())
             : Invitation.IssueRequester("requester@example.test", organizationId: 3, _admin, new FixedTimeProvider());
-        var rawBytes = Base64Url.DecodeFromChars(issued.Token);
+        var rawBytes = Base64Url.DecodeFromChars(issued.RevealToken());
 
         db.Invitations.Add(issued.Invitation);
         await db.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -33,7 +33,7 @@ public sealed class InvitationPersistenceTests
         var insert = Assert.Single(capture.Commands);
         Assert.Contains("INSERT INTO [identity].[Invitations]", insert.Sql, StringComparison.Ordinal);
         Assert.Contains(insert.Values, v => v is byte[] b && b.SequenceEqual(SHA256.HashData(rawBytes)));
-        AssertNowhere(insert, issued.Token, rawBytes);
+        AssertNowhere(insert, issued.RevealToken(), rawBytes);
         Assert.Equal(1, issued.Invitation.Id);
     }
 

@@ -12,7 +12,7 @@ using ServiceDesk.Identity.Infrastructure;
 namespace ServiceDesk.Identity.Infrastructure.Migrations
 {
     [DbContext(typeof(IdentityDbContext))]
-    [Migration("20261217160526_11_IdentitySchema")]
+    [Migration("20261218221249_11_IdentitySchema")]
     partial class _11_IdentitySchema
     {
         /// <inheritdoc />
@@ -266,6 +266,8 @@ namespace ServiceDesk.Identity.Infrastructure.Migrations
                     b.ToTable("Invitations", "identity", t =>
                         {
                             t.HasCheckConstraint("CK_Invitations_Kind", "[Kind] IN ('Requester', 'Staff')");
+
+                            t.HasCheckConstraint("CK_Invitations_KindRolesOrganization", "([Kind] = 'Staff' AND [Roles] IS NOT NULL AND [OrganizationId] IS NULL) OR ([Kind] = 'Requester' AND [Roles] IS NULL)");
                         });
                 });
 

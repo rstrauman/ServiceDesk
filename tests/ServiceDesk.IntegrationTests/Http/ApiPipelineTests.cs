@@ -103,6 +103,25 @@ public sealed class ApiPipelineTests : IAsyncLifetime
         Assert.False(body.TryGetProperty("detail", out _));
     }
 
+    [Theory]
+    [InlineData("""{ "value": "5" }""", HttpStatusCode.BadRequest)]
+    [InlineData("""{ "value": 5 }""", HttpStatusCode.OK)]
+    public async Task Body_number_is_accepted_only_as_a_json_number(string json, HttpStatusCode expected)
+    {
+        using var content = new StringContent(json, Encoding.UTF8, "application/json");
+        using var response = await _host.Client.PostAsync(new Uri("/api/test/count", UriKind.Relative), content, Ct);
+
+        if (expected == HttpStatusCode.OK)
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Equal("""{"value":5}""", await response.Content.ReadAsStringAsync(Ct));
+        }
+        else
+        {
+            await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "validation");
+        }
+    }
+
     [Fact]
     public async Task Api_success_response_uses_json_conventions_and_shared_headers()
     {

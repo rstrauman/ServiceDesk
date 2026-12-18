@@ -7,7 +7,7 @@ using ServiceDesk.Host.Persistence;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddServiceDeskHttp();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(o => o.AddSchemaTransformer<ProblemDetailsSchemaTransformer>());
 builder.Services.AddOutboxDispatcher(builder.Configuration);
 builder.Services.AddLocalFileStorage(builder.Configuration);
 // Module DbContexts, then at startup: migrations (Development by default), then reference seeding.

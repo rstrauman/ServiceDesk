@@ -23,6 +23,10 @@ public sealed class ServiceDeskJsonTests
         Assert.Equal(expected, JsonSerializer.Serialize(status, _options));
 
     [Fact]
+    public void Deserialize_NumberAsString_IsRejected() =>
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<int>("\"5\"", _options));
+
+    [Fact]
     public void Deserialize_EnumAsInteger_IsRejected() =>
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<SampleStatus>("1", _options));
 

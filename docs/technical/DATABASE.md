@@ -80,12 +80,12 @@ Index: unique `TokenHash`. Filtered index on `Email WHERE AcceptedAt IS NULL AND
 | `EventType` | varchar(40) (`LoginSucceeded`, `LoginFailed`, `LockedOut`, `PasswordResetRequested`, `PasswordResetCompleted`, `InvitationSent`, `InvitationAccepted`, `RoleChanged`, `UserDeactivated`, `UserReactivated`) |
 | `ActorUserId`, `TargetUserId` | uniqueidentifier NULL |
 | `OccurredAt` | datetime2(3) |
-| `IpAddress` | varchar(45) (IPv6) |
+| `IpAddress` | varchar(45) NULL (IPv6) | NULL only for events with no web request, such as seeders (D-049) |
 | `Details` | json NULL (e.g. old and new roles). **Never passwords or tokens.** |
 
 - Retention: kept at least 1 year (N-9). There is no purge in MVP.
 - Indexes: (`TargetUserId`, `OccurredAt`), (`OccurredAt`).
-- Failed logins for unknown emails are stored with `TargetUserId = NULL`. To avoid storing typed passwords by mistake, only the email's hash goes in `Details`.
+- Failed logins for unknown emails are stored with `TargetUserId = NULL`. To avoid storing typed passwords by mistake, only a **keyed hash** (HMAC-SHA256 with a server secret kept outside the database) of the email goes in `Details` (D-049).
 
 ---
 

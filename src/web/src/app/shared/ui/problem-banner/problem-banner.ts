@@ -36,7 +36,8 @@ const ICONS: IconSet = { error, hourglass_top: hourglassTop, warning, wifi_off: 
  * Announcements: an assertive alert competes with route focus (SCREENS §7), which reads the new
  * page `h1`. For errors that are part of a page's load state, render the banner before route
  * focus runs (in the first render), or set `live="polite"` (`role="status"`), so the heading isn't
- * talked over. Keep the default for errors caused by a user action.
+ * talked over. Keep the default for errors caused by a user action, or use `live="off"` when the
+ * screen moves focus to the banner (P-1), so it is read once, through focus.
  *
  * Wiring it to HTTP errors (interceptor) is a later story.
  */
@@ -45,11 +46,7 @@ const ICONS: IconSet = { error, hourglass_top: hourglassTop, warning, wifi_off: 
   imports: [MatButton, MatIcon],
   template: `
     @if (view(); as v) {
-      <div
-        class="banner"
-        [class.warning]="v.tone === 'warning'"
-        [attr.role]="live() === 'polite' ? 'status' : 'alert'"
-      >
+      <div class="banner" [class.warning]="v.tone === 'warning'" [attr.role]="role()">
         <mat-icon class="icon" [svgIcon]="v.icon" aria-hidden="true" />
         <div class="body">
           @if (countdown(); as c) {
@@ -59,7 +56,7 @@ const ICONS: IconSet = { error, hourglass_top: hourglassTop, warning, wifi_off: 
                    "You can try again now". -->
               <p class="message">
                 Too many attempts. Try again
-                <span class="tick" aria-hidden="true">in {{ c.remaining }} s.</span
+                <span class="tick" aria-hidden="true">in {{ c.remaining }}&nbsp;s.</span
                 ><span class="sd-visually-hidden">after {{ c.until }}</span>
               </p>
             } @else {
@@ -92,8 +89,17 @@ export class ProblemBanner {
   readonly retryAfter = input<number | null>(null);
   /** The thing the screen is about, used in messages ("This ticket was updated…"). */
   readonly subject = input('ticket');
-  /** `assertive` → `role="alert"`; `polite` → `role="status"` (page-load states, see above). */
-  readonly live = input<'assertive' | 'polite'>('assertive');
+  /**
+   * `assertive` → `role="alert"`; `polite` → `role="status"` (page-load states, see above);
+   * `off` → no live role, for screens that move focus to the banner themselves (a live region
+   * that also receives focus would be read twice).
+   */
+  readonly live = input<'assertive' | 'polite' | 'off'>('assertive');
+
+  protected readonly role = computed(() => {
+    const live = this.live();
+    return live === 'off' ? null : live === 'polite' ? 'status' : 'alert';
+  });
 
   readonly retry = output<void>();
   readonly reload = output<void>();

@@ -168,6 +168,10 @@ $dark: (
 $derived: (
   focus-ring: var(--sd-sys-brand),
   brand-container: color-mix(in srgb, var(--sd-sys-brand) 14%, var(--sd-sys-surface)),
+  // A busy or blocked primary button: brand muted towards the text colour. This moves away from
+  // on-brand in both themes, so on-brand text keeps >= 4.5 : 1 (light 7.4 : 1, dark
+  // 9.8 : 1, against 5.5 and 8.3 for the plain brand fill).
+  brand-busy: color-mix(in srgb, var(--sd-sys-brand) 75%, var(--sd-sys-on-surface)),
   danger-container: color-mix(in srgb, var(--sd-sys-danger) 14%, var(--sd-sys-surface)),
   hover-overlay: color-mix(in srgb, var(--sd-sys-on-surface) 8%, transparent),
   surface-sunken: var(--sd-sys-canvas),

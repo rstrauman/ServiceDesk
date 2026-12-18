@@ -81,7 +81,9 @@ describe('PortalShell', () => {
     const items = await openUserMenuByKeyboard(harness);
 
     expect(items.map((i) => i.textContent?.trim())).toEqual(['Account', 'Sign out']);
-    expect((items[1] as HTMLButtonElement).disabled).toBe(true);
+    expect((items[1] as HTMLButtonElement).disabled).toBe(false);
+    // A requester has one area, so there is no area switcher (D-009).
+    expect(document.querySelector('.sd-user-menu a.switch')).toBeNull();
     // The first *visible* item gets focus; nothing hidden is in the menu to land on.
     expect(document.activeElement).toBe(items[0]);
     expect(document.activeElement?.textContent?.trim()).toBe('Account');

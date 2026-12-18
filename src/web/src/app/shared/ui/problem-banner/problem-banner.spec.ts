@@ -4,7 +4,13 @@ import { axeViolations } from '../../../../testing/axe';
 import { setTheme } from '../../../../testing/shell';
 import { ProblemCode, ProblemDetails } from '../ticket-types';
 import { ProblemBanner } from './problem-banner';
-import { MAPPED_CODES, NETWORK_ERROR, describeProblem, problemMessage } from './problem-messages';
+import {
+  MAPPED_CODES,
+  NETWORK_ERROR,
+  SESSION_CHECK_FAILED,
+  describeProblem,
+  problemMessage,
+} from './problem-messages';
 
 const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
 
@@ -32,6 +38,12 @@ const TABLE: [ProblemCode, string, 'Retry' | 'Reload' | null, boolean][] = [
   ['validation', 'Some fields need attention. Fix them and try again.', null, false],
   ['antiforgery-failed', "Your request couldn't be verified. Try again.", 'Retry', false],
   ['unauthenticated', 'Your session expired. Sign in again to continue.', null, false],
+  [
+    'invalid-credentials',
+    "We couldn't sign you in with that email and password. Check them and try again.",
+    null,
+    false,
+  ],
   ['forbidden', "You don't have permission to do that.", null, false],
   ['not-found', "This ticket doesn't exist or you don't have access to it.", null, false],
   [
@@ -84,7 +96,7 @@ describe('ProblemBanner', () => {
 
   it('maps every API code (the table covers them all)', () => {
     expect(TABLE.map(([code]) => code).sort()).toEqual(
-      MAPPED_CODES.filter((c) => c !== NETWORK_ERROR).sort(),
+      MAPPED_CODES.filter((c) => c !== NETWORK_ERROR && c !== SESSION_CHECK_FAILED).sort(),
     );
   });
 
@@ -160,6 +172,30 @@ describe('ProblemBanner', () => {
     await fixture.whenStable();
     expect(root.querySelector('.banner')?.getAttribute('role')).toBe('status');
     expect(root.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('renders no live role with live="off" (for banners that receive focus)', async () => {
+    const { fixture, root } = await render(problem('invalid-credentials', { status: 401 }));
+    fixture.componentRef.setInput('live', 'off');
+    await fixture.whenStable();
+    expect(root.querySelector('.banner')?.hasAttribute('role')).toBe(false);
+    expect(root.querySelector('[role="alert"], [role="status"]')).toBeNull();
+    expect(text(root.querySelector('.message'))).toBe(
+      "We couldn't sign you in with that email and password. Check them and try again.",
+    );
+  });
+
+  it('says the server could not be reached for a failed session check, even with status 0', () => {
+    const view = describeProblem({ status: 0, code: SESSION_CHECK_FAILED, traceId: TRACE });
+    expect(view.message).toBe(
+      "We couldn't reach ServiceDesk. Check your connection and try again.",
+    );
+    expect(view.action).toBe('retry');
+  });
+
+  it('keeps "60 s" together with a non-breaking space', async () => {
+    const { root } = await render(problem('rate-limited', { status: 429 }), 60);
+    expect(root.querySelector('.tick')?.textContent).toBe('in 60\u00A0s.');
   });
 
   it('names the subject in messages', () => {

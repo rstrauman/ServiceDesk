@@ -1,0 +1,51 @@
+@use '../public-page';
+
+// Layout (header, column, card) comes from app-public-layout; this styles the projected form.
+@include public-page.heading;
+
+.messages {
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--sd-sys-focus-ring);
+    outline-offset: 2px;
+  }
+
+  sd-problem-banner {
+    margin-block-end: var(--sd-sys-space-4);
+  }
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sd-sys-space-1);
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.remember {
+  // Keep the label's target clear of the button below.
+  margin-block: 0 var(--sd-sys-space-4);
+  margin-inline-start: calc(var(--sd-sys-space-2) * -1);
+}
+
+.submit {
+  width: 100%;
+  min-height: var(--sd-sys-target-touch);
+
+  &.busy {
+    @include public-page.busy-button;
+  }
+
+  mat-progress-spinner {
+    display: inline-block;
+    margin-inline-end: var(--sd-sys-space-2);
+    vertical-align: middle;
+    --mat-progress-spinner-active-indicator-color: currentColor;
+  }
+}

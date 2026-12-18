@@ -1,12 +1,17 @@
 import { BreakpointObserver, BreakpointState } from '@angular/cdk/layout';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Provider } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { provideRouter, TitleStrategy } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
+import { HTTP_PROVIDERS } from '../app/app.config';
 import { routes } from '../app/app.routes';
 import { provideRouteFocus } from '../app/core/a11y/route-focus';
+import { areaOfUrl } from '../app/core/auth/areas';
+import { AuthService } from '../app/core/auth/auth.service';
+import { CurrentUser } from '../app/core/auth/current-user';
 import { PageTitleStrategy } from '../app/core/routing/page-title-strategy';
 import { SidebarLayout } from '../app/shared/ui/sidebar-shell/sidebar-shell';
 
@@ -47,21 +52,75 @@ export function fakeBreakpoints(viewport: Viewport): Provider {
   return { provide: BreakpointObserver, useValue: { observe } };
 }
 
-/** The real app router config, title strategy and route focus, with animations off. */
+/** Test users (ids are fixed GUIDs; emails use the reserved example.com domain). */
+export const USERS = {
+  requester: user('requester', [], 'Riya Requester'),
+  agent: user('staff', ['Agent'], 'Ada Agent'),
+  teamLead: user('staff', ['TeamLead'], 'Theo Lead'),
+  admin: user('staff', ['Admin'], 'Alex Admin'),
+  agentAdmin: user('staff', ['Agent', 'Admin'], 'Sam Both'),
+  noRole: user('staff', [], 'Nora Norole'),
+} as const satisfies Record<string, CurrentUser>;
+
+function user(kind: CurrentUser['kind'], roles: string[], displayName: string): CurrentUser {
+  return {
+    id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+    email: `${displayName.split(' ')[0].toLowerCase()}@example.com`,
+    displayName,
+    kind,
+    roles,
+    organizationId: kind === 'requester' ? 7 : null,
+    teams: roles.length
+      ? [{ id: 1, name: 'Service desk', isLead: roles.includes('TeamLead') }]
+      : [],
+  };
+}
+
+/** A user who may open the URL's area: a requester for the portal, Agent + Admin otherwise. */
+function defaultUserFor(url: string): CurrentUser {
+  return areaOfUrl(url) === 'portal' || url === '/' ? USERS.requester : USERS.agentAdmin;
+}
+
+export interface HarnessOptions {
+  /**
+   * Who is signed in before the first navigation. Omitted: a user who can open the URL's area.
+   * `null`: signed out. `'unknown'`: nothing known yet, so guards call `GET /api/auth/me`
+   * (answer it through `HttpTestingController`).
+   */
+  readonly user?: CurrentUser | null | 'unknown';
+  /** Don't wait for the first navigation (when a test answers `/me` itself). */
+  readonly noWait?: boolean;
+}
+
+/**
+ * The real app router config, HTTP interceptors, title strategy and route focus, with
+ * animations off and HTTP served by `HttpTestingController`.
+ */
 export async function createAppHarness(
   url: string,
   viewport: Viewport = 'drawer',
+  options: HarnessOptions = {},
 ): Promise<RouterTestingHarness> {
   TestBed.configureTestingModule({
     providers: [
       provideRouter(routes),
+      HTTP_PROVIDERS,
+      provideHttpClientTesting(),
       { provide: TitleStrategy, useClass: PageTitleStrategy },
       provideRouteFocus(),
       fakeBreakpoints(viewport),
       { provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } },
     ],
   });
+  const signedIn = options.user === undefined ? defaultUserFor(url) : options.user;
+  if (signedIn !== 'unknown') {
+    TestBed.inject(AuthService).set(signedIn);
+  }
   const harness = await RouterTestingHarness.create();
+  if (options.noWait) {
+    void harness.navigateByUrl(url);
+    return harness;
+  }
   await harness.navigateByUrl(url);
   await harness.fixture.whenStable();
   return harness;
@@ -84,4 +143,14 @@ export function key(type: 'keydown' | 'keyup', name: string, keyCode: number): K
   const event = new KeyboardEvent(type, { key: name, bubbles: true, cancelable: true });
   Object.defineProperty(event, 'keyCode', { get: () => keyCode });
   return event;
+}
+
+/**
+ * Lets pending navigation work (guards, lazy routes) run without `whenStable()`, which would wait
+ * for an unanswered HTTP request forever.
+ */
+export async function settle(rounds = 5): Promise<void> {
+  for (let i = 0; i < rounds; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }

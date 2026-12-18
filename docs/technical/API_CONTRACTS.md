@@ -86,6 +86,7 @@ Validation errors (`400`) add `errors`, keyed by camelCase field path:
 | 400 | `validation` | Field validation failed (DATABASE §8) |
 | 400 | `antiforgery-failed` | Missing or invalid XSRF token |
 | 401 | `unauthenticated` | No or expired session |
+| 401 | `invalid-credentials` | Sign-in failed, for any reason (§2 login) |
 | 403 | `forbidden` | Visible, but the action is not permitted for the caller's role |
 | 404 | `not-found` | Missing **or not visible** |
 | 405 | `method-not-allowed` | The route exists but not for this HTTP method (D-042) |

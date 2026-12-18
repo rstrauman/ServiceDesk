@@ -64,12 +64,12 @@ export interface components {
             kind: components["schemas"]["UserKind"];
             roles: string[];
             /** Format: int32 */
-            organizationId: null | number | string;
+            organizationId: null | number;
             teams: components["schemas"]["CurrentUserTeam"][];
         };
         CurrentUserTeam: {
             /** Format: int32 */
-            id: number | string;
+            id: number;
             name: string;
             isLead: boolean;
         };
@@ -82,9 +82,14 @@ export interface components {
             type?: null | string;
             title?: null | string;
             /** Format: int32 */
-            status?: null | number | string;
+            status?: null | number;
             detail?: null | string;
             instance?: null | string;
+            code: string;
+            traceId: string;
+            errors?: {
+                [key: string]: string[];
+            };
         };
         /** @enum {unknown} */
         UserKind: "requester" | "staff";

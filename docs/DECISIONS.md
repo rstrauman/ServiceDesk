@@ -52,6 +52,8 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-045 | Auth rate-limit values; DB TLS guard outside Development; custom colour check; icon sanitizer exception; budget = JS+CSS | Approved | 2026-12-15 |
 | D-046 | Split B-010: seeding framework in M1; seed data with each schema story; N-1 generator becomes B-065 (M3) | Approved | 2026-12-15 |
 | D-047 | Auth emails through a direct Notifications contract (no token in the outbox); SMTP TLS required outside Development; first admin seeded from secrets | Approved | 2026-12-17 |
+| D-048 | Email queue: stored `ContainsSecret` flag; 30-day body wipe also for Failed rows; SMTP host and From required outside Development | Approved | 2026-12-17 |
+| D-049 | Identity: keyed hash for unknown-email audit entries; all valid email characters allowed in usernames; nullable audit IP | Approved | 2026-12-17 |
 
 ---
 
@@ -575,4 +577,42 @@ All other packages follow AI_WORKFLOW §11.
    - Recorded in SECURITY §5.
 
 **Sequencing note (Tech Lead, 2026-12-17):** B-017 (#17) also builds the shared module-persistence plumbing: the DbContext setup, Development migrations at startup, the pending-model-changes CI check, and test databases with migrations. B-011 and B-013 start after it merges, so two builders don't write that plumbing twice.
+
+## D-048 — Email queue details (B-013 review)
+
+**Status:** Approved (2026-12-17) by the Product Owner, at the review of #13.
+
+1. **A stored `ContainsSecret` flag.**
+   - *Problem:* the sender must know that an email holds a one-time secret when it sends it, possibly after a restart. DATABASE §6 had no column for this.
+   - *Decision:* add `ContainsSecret bit NOT NULL` to `EmailMessages`.
+   - *Alternative rejected:* deriving it from `SourceEventId IS NULL`. The rule would be implicit, and wrong for any future non-secret email queued directly.
+2. **Failed rows are wiped too.**
+   - *Problem:* retention nulled bodies only on `Sent` rows, so permanently failed emails kept ticket content (personal data) forever.
+   - *Decision:* the 30-day body wipe applies to `Sent` and `Failed` rows. The row stays as a delivery record.
+   - *Alternative rejected:* keeping failed bodies for troubleshooting indefinitely.
+3. **SMTP host and From are required outside Development.**
+   - *Problem:* without them the app started and every email silently ended as `Failed`.
+   - *Decision:* startup fails, like the TLS and database checks (D-045, D-047).
+   - *Alternative rejected:* starting anyway.
+
+Also clarified in DATABASE §6: `Attempts` counts every attempt, the successful one included.
+
+## D-049 — Identity details (B-011 security review)
+
+**Status:** Approved (2026-12-17) by the Product Owner, at the review of #11.
+
+1. **Unknown-email audit entries use a keyed hash.**
+   - *Problem:* a failed sign-in for an unknown email stored a plain SHA-256 of what was typed. If a user typed their password into the email field, anyone who can read the table could crack it offline.
+   - *Decision:* store HMAC-SHA256 with a server secret kept outside the database. The key comes from environment variables or user-secrets, and is required outside Development; Development uses a fixed, non-secret key. Holders of the key can still check whether an address tried to sign in.
+   - *Alternative rejected:* storing nothing for unknown emails, which loses the ability to spot repeated attempts against one address.
+   - Amends DATABASE §2 and SECURITY §5.
+2. **All valid email characters are allowed in usernames.**
+   - *Problem:* the username is the email, and Identity's default username characters reject valid addresses such as `o'brien@example.com`.
+   - *Decision:* allow every ASCII character valid in an email address's local part. Email format is still validated separately.
+   - *Alternative rejected:* keeping the default and refusing rare addresses.
+3. **The audit IP is nullable.**
+   - *Problem:* events with no web request, such as seeders, have no IP.
+   - *Decision:* `AuthAuditLog.IpAddress` is NULL for those events. Every sign-in attempt still records its IP.
+   - *Alternative rejected:* a placeholder value such as `system`.
+   - Amends DATABASE §2.
 

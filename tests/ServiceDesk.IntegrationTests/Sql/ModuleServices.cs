@@ -53,4 +53,15 @@ internal static class TestDefaults
     internal static void DisableReferenceSeeding() =>
 #pragma warning restore CA2255
         Environment.SetEnvironmentVariable("Seeding__Enabled", "false");
+
+    /// <summary>
+    /// The email sender and retention jobs (B-013) would query the database of whatever host starts them, the
+    /// developer's included, so they are off for every host in this process. Email tests turn them on with
+    /// <c>["Email:JobsEnabled"] = "true"</c>.
+    /// </summary>
+    [ModuleInitializer]
+#pragma warning disable CA2255 // As above.
+    internal static void DisableEmailJobs() =>
+#pragma warning restore CA2255
+        Environment.SetEnvironmentVariable("Email__JobsEnabled", "false");
 }

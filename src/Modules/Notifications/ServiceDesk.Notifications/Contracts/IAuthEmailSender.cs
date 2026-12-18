@@ -6,8 +6,9 @@ namespace ServiceDesk.Notifications.Contracts;
 /// stored in an outbox row. Ticket emails still arrive only as integration events.
 /// <para>
 /// <see cref="QueueAsync"/> stores the message in <c>notifications.EmailMessages</c>, wakes the email sender and
-/// returns; it does not wait for SMTP. A message flagged <see cref="AuthEmail.ContainsSecret"/> has its bodies
-/// nulled right after it is sent, and after its final failed attempt (DATABASE §6).
+/// returns; it does not wait for SMTP. Every auth email is treated as carrying a secret (a token link): its bodies are
+/// nulled right after it is sent and after its final failed attempt, and its <c>LastError</c> never holds server reply
+/// text (DATABASE §6, D-047).
 /// </para>
 /// <para>
 /// The message is committed in the Notifications database on its own, not in the caller's transaction: call it
@@ -37,24 +38,19 @@ public enum AuthEmailKind
 /// <param name="Subject">Plain text, at most 200 characters, one line.</param>
 /// <param name="TextBody">The plain-text body.</param>
 /// <param name="HtmlBody">The HTML body; every inserted value must already be HTML-encoded.</param>
-/// <param name="ContainsSecret">
-/// The bodies hold a secret (a token link): they are nulled right after sending and after the final failure.
-/// True for every auth email that carries a token.
-/// </param>
 public sealed record AuthEmail(
     string ToAddress,
     AuthEmailKind Kind,
     string Subject,
     string TextBody,
-    string HtmlBody,
-    bool ContainsSecret = true)
+    string HtmlBody)
 {
     /// <summary>An auth email from content rendered by <see cref="EmailTemplate.Render"/>.</summary>
-    public static AuthEmail From(string toAddress, AuthEmailKind kind, RenderedEmail content, bool containsSecret = true)
+    public static AuthEmail From(string toAddress, AuthEmailKind kind, RenderedEmail content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return new AuthEmail(toAddress, kind, content.Subject, content.TextBody, content.HtmlBody, containsSecret);
+        return new AuthEmail(toAddress, kind, content.Subject, content.TextBody, content.HtmlBody);
     }
 
-    public override string ToString() => $"AuthEmail {{ Kind = {Kind}, ContainsSecret = {ContainsSecret} }}";
+    public override string ToString() => $"AuthEmail {{ Kind = {Kind} }}";
 }

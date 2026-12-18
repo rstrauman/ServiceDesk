@@ -41,15 +41,16 @@ internal sealed class EfEmailStore(NotificationsDbContext db) : IEmailStore
     public async Task<IReadOnlyList<EmailMessage>> GetDueAsync(DateTime now, int max, CancellationToken cancellationToken) =>
         await db.EmailMessages
             .Where(m => m.Status == EmailStatus.Pending && m.NextAttemptAt <= now)
-            .OrderBy(m => m.NextAttemptAt).ThenBy(m => m.Id)
+            .OrderByDescending(m => m.ContainsSecret).ThenBy(m => m.NextAttemptAt).ThenBy(m => m.Id)
             .Take(max)
             .ToListAsync(cancellationToken);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
-    public Task<int> ClearSentBodiesAsync(DateTime sentBefore, CancellationToken cancellationToken) =>
+    public Task<int> ClearOldBodiesAsync(DateTime cutoff, CancellationToken cancellationToken) =>
         db.EmailMessages
-            .Where(m => m.Status == EmailStatus.Sent && m.SentAt < sentBefore && (m.TextBody != null || m.HtmlBody != null))
+            .Where(m => ((m.Status == EmailStatus.Sent && m.SentAt < cutoff) || (m.Status == EmailStatus.Failed && m.CreatedAt < cutoff))
+                && (m.TextBody != null || m.HtmlBody != null))
             .ExecuteUpdateAsync(s => s.SetProperty(m => m.TextBody, (string?)null).SetProperty(m => m.HtmlBody, (string?)null), cancellationToken);
 
     // SQL Server compares addresses case-insensitively (default collation), and so does the unique index.

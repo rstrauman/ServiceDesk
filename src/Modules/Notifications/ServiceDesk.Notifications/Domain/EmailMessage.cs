@@ -162,6 +162,26 @@ internal sealed class EmailMessage
         return false;
     }
 
+    /// <summary>
+    /// Marks a pending message <see cref="EmailStatus.Failed"/> at once, without another attempt: for a row that can't
+    /// be sent at all (e.g. it has no body), so it can't stall the queue (N-1). Counts as an attempt.
+    /// </summary>
+    public void MarkUndeliverable(string error)
+    {
+        if (Status != EmailStatus.Pending)
+        {
+            throw new InvalidOperationException($"Only a pending email can be attempted; this one is {Status}.");
+        }
+
+        Attempts++;
+        LastError = Truncate(string.IsNullOrWhiteSpace(error) ? "Undeliverable" : error, LastErrorMaxLength);
+        Status = EmailStatus.Failed;
+        if (ContainsSecret)
+        {
+            ClearBodies();
+        }
+    }
+
     /// <summary>Drops the bodies and keeps the row as a delivery record (DATABASE §6 retention).</summary>
     public void ClearBodies()
     {

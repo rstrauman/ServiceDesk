@@ -22,9 +22,14 @@ public static class NotificationsModule
         services.AddModuleDbContext<NotificationsDbContext>(NotificationsDbContext.SchemaName, useOutbox: false);
 
         services.TryAddSingleton(TimeProvider.System);
-        services.AddOptions<EmailOptions>()
-            .Bind(configuration.GetSection(EmailOptions.SectionName))
-            .ValidateOnStart();
+        var email = services.AddOptions<EmailOptions>().Bind(configuration.GetSection(EmailOptions.SectionName));
+
+        // The build-time OpenAPI export starts the host in Production without configuration; it sends no email.
+        if (!EmailSender.IsDocumentGenerator())
+        {
+            email.ValidateOnStart();
+        }
+
         services.AddSingleton<IValidateOptions<EmailOptions>, EmailOptionsValidator>();
 
         services.AddScoped<IEmailStore, EfEmailStore>();

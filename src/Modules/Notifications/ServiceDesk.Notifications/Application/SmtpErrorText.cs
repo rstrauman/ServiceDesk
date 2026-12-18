@@ -32,6 +32,25 @@ internal static class SmtpErrorText
         return EmailMessage.Truncate(text, EmailMessage.LastErrorMaxLength);
     }
 
+    /// <summary>
+    /// <c>LastError</c> for a message that <c>ContainsSecret</c> (N-2): exception type names and the SMTP status code
+    /// only. A server reply can quote the message, and with it the token link.
+    /// </summary>
+    public static string DescribeSecret(Exception exception)
+    {
+        var text = TypeNames(exception);
+        for (var e = exception; e is not null; e = e.InnerException)
+        {
+            if (e is EmailDeliveryException { SmtpStatusCode: { } code })
+            {
+                text += $" (SMTP status {code})";
+                break;
+            }
+        }
+
+        return EmailMessage.Truncate(text, EmailMessage.LastErrorMaxLength);
+    }
+
     /// <summary>Exception type names only, for logs: a message may hold an address or a server reply.</summary>
     public static string TypeNames(Exception exception)
     {

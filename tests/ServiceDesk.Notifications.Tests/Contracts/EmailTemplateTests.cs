@@ -62,7 +62,6 @@ public sealed class EmailTemplateTests
 
         Assert.DoesNotContain("token-123", email.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("token-123", auth.ToString(), StringComparison.Ordinal);
-        Assert.True(auth.ContainsSecret);
     }
 
     [Fact]

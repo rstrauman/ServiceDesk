@@ -8,7 +8,10 @@ using ServiceDesk.Notifications.Domain;
 
 namespace ServiceDesk.Notifications.Tests.Application;
 
-/// <summary>B-013 AC 6 (D-047, SECURITY §5): outside Development, SMTP must use TLS. The Host-level startup tests are in the integration tests.</summary>
+/// <summary>
+/// B-013 AC 6 (D-047, SECURITY §5): outside Development, SMTP must use TLS; D-048: and have a host and a sender; N-3 and S-2:
+/// bounded intervals and timeout. The Host-level startup tests are in the integration tests.
+/// </summary>
 public sealed class SmtpTlsGuardTests
 {
     private const string _password = "Smtp-Pa55-9c1e";
@@ -76,7 +79,12 @@ public sealed class SmtpTlsGuardTests
     [InlineData("Email:MaxAttempts", "0")]
     [InlineData("Email:BatchSize", "0")]
     [InlineData("Email:RetentionInterval", "-00:01:00")]
-    [InlineData("Email:SentBodyRetention", "00:00:00")]
+    [InlineData("Email:BodyRetention", "00:00:00")]
+    [InlineData("Email:SweepInterval", "1.00:00:01")] // N-3: at most 1 day.
+    [InlineData("Email:RetentionInterval", "1.00:00:01")]
+    [InlineData("Email:RetryDelays:0", "7.00:00:01")] // N-3: at most 7 days.
+    [InlineData("Email:Smtp:Timeout", "00:00:00.999")] // S-2: 1 s to 5 min.
+    [InlineData("Email:Smtp:Timeout", "00:05:01")]
     [InlineData("Email:RetryDelays:0", "00:00:00")]
     [InlineData("Email:Smtp:Port", "0")]
     public void Invalid_settings_fail_validation(string key, string value)
@@ -84,6 +92,61 @@ public sealed class SmtpTlsGuardTests
         using var services = Build("Development", "None", new() { [key] = value });
 
         Assert.Throws<OptionsValidationException>(() => services.ValidateNotificationsModule());
+    }
+
+    [Theory]
+    [InlineData("Email:SweepInterval", "1.00:00:00")]
+    [InlineData("Email:RetentionInterval", "1.00:00:00")]
+    [InlineData("Email:RetryDelays:0", "7.00:00:00")]
+    [InlineData("Email:Smtp:Timeout", "00:00:01")]
+    [InlineData("Email:Smtp:Timeout", "00:05:00")]
+    public void N3_upper_and_lower_bounds_are_inclusive(string key, string value)
+    {
+        using var services = Build("Production", "StartTls", new() { [key] = value });
+
+        services.ValidateNotificationsModule();
+    }
+
+    [Fact]
+    public void S2_the_default_SMTP_timeout_is_30_seconds() =>
+        Assert.Equal(TimeSpan.FromSeconds(30), new EmailOptions().Smtp.Timeout);
+
+    [Theory]
+    [InlineData("Production", "Email:Smtp:Host", null, "Email:Smtp:Host is not set")]
+    [InlineData("Production", "Email:Smtp:Host", "  ", "Email:Smtp:Host is not set")]
+    [InlineData("Staging", "Email:Smtp:Host", null, "Email:Smtp:Host is not set")]
+    [InlineData("Production", "Email:Smtp:From", null, "Email:Smtp:From is not set to one email address")]
+    [InlineData("Production", "Email:Smtp:From", "not-an-address", "Email:Smtp:From is not set to one email address")]
+    [InlineData("Production", "Email:Smtp:From", "a@example.test, b@example.test", "Email:Smtp:From is not set to one email address")]
+    [InlineData("Staging", "Email:Smtp:From", "", "Email:Smtp:From is not set to one email address")]
+    public void D048_outside_development_SMTP_host_and_sender_are_required(string environment, string key, string? value, string expected)
+    {
+        using var services = Build(environment, "StartTls", new() { [key] = value });
+
+        var error = Assert.Throws<OptionsValidationException>(() => services.ValidateNotificationsModule());
+
+        Assert.Contains(expected, error.Message, StringComparison.Ordinal);
+        Assert.Contains($"environment: {environment}", error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(_password, error.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("smtp.example.test", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("ServiceDesk <noreply@example.test>")]
+    [InlineData("noreply@example.test")]
+    public void D048_a_single_sender_with_or_without_a_display_name_passes(string from)
+    {
+        using var services = Build("Production", "StartTls", new() { ["Email:Smtp:From"] = from });
+
+        services.ValidateNotificationsModule();
+    }
+
+    [Fact]
+    public void D048_development_needs_neither_host_nor_sender()
+    {
+        using var services = Build("Development", "None", new() { ["Email:Smtp:Host"] = null, ["Email:Smtp:From"] = null });
+
+        services.ValidateNotificationsModule();
     }
 
     [Fact]
@@ -102,6 +165,7 @@ public sealed class SmtpTlsGuardTests
         var settings = new Dictionary<string, string?>
         {
             ["Email:Smtp:Host"] = "smtp.example.test",
+            ["Email:Smtp:From"] = "ServiceDesk <noreply@example.test>",
             ["Email:Smtp:User"] = "mailer@example.test",
             ["Email:Smtp:Password"] = _password,
             ["Email:Smtp:Security"] = security,

@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Hosting.Internal;
 using Microsoft.Extensions.Options;
 using ServiceDesk.Notifications.Application;
 using ServiceDesk.Notifications.Contracts;
@@ -16,7 +18,7 @@ internal sealed class SenderHarness : IAsyncDisposable
 
     private readonly ServiceProvider _services;
 
-    public SenderHarness(EmailOptions? options = null)
+    public SenderHarness(EmailOptions? options = null, string environment = "Development")
     {
         Options = options ?? new EmailOptions();
         Options.Smtp.User ??= "mailer@example.test";
@@ -26,7 +28,8 @@ internal sealed class SenderHarness : IAsyncDisposable
         services.AddScoped<IEmailStore>(sp => sp.GetRequiredService<FakeEmailStore>());
         _services = services.BuildServiceProvider();
         Queue = new EmailQueue(Store, Signal, Time);
-        Sender = new EmailSender(_services.GetRequiredService<IServiceScopeFactory>(), Signal, Transport, Microsoft.Extensions.Options.Options.Create(Options), Time, Logger);
+        Sender = new EmailSender(_services.GetRequiredService<IServiceScopeFactory>(), Signal, Transport, Microsoft.Extensions.Options.Options.Create(Options), Time,
+            new HostingEnvironment { EnvironmentName = environment }, Logger);
     }
 
     public EmailOptions Options { get; }
@@ -47,8 +50,16 @@ internal sealed class SenderHarness : IAsyncDisposable
 
     public async Task StartAsync() => await Sender.StartAsync(TestContext.Current.CancellationToken);
 
-    public Task QueueAuthAsync(string to = "ada@example.test", bool secret = true) =>
-        Queue.QueueAsync(new AuthEmail(to, AuthEmailKind.PasswordReset, "Reset your password", "text token-123", "<p>html token-123</p>", secret), TestContext.Current.CancellationToken);
+    /// <summary>Queues an auth email: always a secret (S-1).</summary>
+    public Task QueueAuthAsync(string to = "ada@example.test") =>
+        Queue.QueueAsync(new AuthEmail(to, AuthEmailKind.PasswordReset, "Reset your password", "text token-123", "<p>html token-123</p>"), TestContext.Current.CancellationToken);
+
+    /// <summary>Queues an ordinary (non-secret) ticket email for a new source event.</summary>
+    public Task QueueEventAsync(string to = "ada@example.test") =>
+        Queue.QueueForEventAsync(
+            Guid.CreateVersion7(),
+            [new EmailDraft(to, new RenderedEmail("AgentReplied", "Reset your password", "text token-123", "<p>html token-123</p>"))],
+            TestContext.Current.CancellationToken);
 
     /// <summary>Bounded poll until the sender is idle for the <paramref name="waits"/>-th time, until <paramref name="until"/>.</summary>
     public Task WaitUntilIdleAsync(int waits, DateTimeOffset until) =>

@@ -24,7 +24,8 @@ public sealed class NotificationsDatabase : SqlServerTestDatabase
         Guid? sourceEventId = null,
         string template = "AgentReplied",
         string toAddress = "ada@example.test",
-        bool containsSecret = false)
+        bool containsSecret = false,
+        bool withBody = true)
     {
         await using var connection = await OpenAsync();
         await using var command = connection.CreateCommand();
@@ -32,7 +33,8 @@ public sealed class NotificationsDatabase : SqlServerTestDatabase
             INSERT INTO notifications.EmailMessages
                 (Template, ToAddress, Subject, TextBody, HtmlBody, Status, Attempts, NextAttemptAt, SourceEventId, ContainsSecret, CreatedAt, SentAt)
             OUTPUT INSERTED.Id
-            VALUES (@template, @to, N'Subject', N'text body', N'<p>html body</p>', @status, 0, @next, @source, @secret, @created, @sent)
+            VALUES (@template, @to, N'Subject', IIF(@body = 1, N'text body', NULL), IIF(@body = 1, N'<p>html body</p>', NULL),
+                    @status, 0, @next, @source, @secret, @created, @sent)
             """;
         command.Parameters.AddWithValue("@template", template);
         command.Parameters.AddWithValue("@to", toAddress);
@@ -40,6 +42,7 @@ public sealed class NotificationsDatabase : SqlServerTestDatabase
         command.Parameters.AddWithValue("@next", nextAttemptAt);
         command.Parameters.AddWithValue("@source", (object?)sourceEventId ?? DBNull.Value);
         command.Parameters.AddWithValue("@secret", containsSecret);
+        command.Parameters.AddWithValue("@body", withBody);
         command.Parameters.AddWithValue("@created", createdAt);
         command.Parameters.AddWithValue("@sent", (object?)sentAt ?? DBNull.Value);
         return (long)(await command.ExecuteScalarAsync(Ct))!;

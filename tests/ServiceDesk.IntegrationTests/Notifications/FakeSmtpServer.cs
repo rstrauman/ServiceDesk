@@ -28,6 +28,9 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
 
     public bool RejectAuthentication { get; set; }
 
+    /// <summary>Rejects every message after DATA with a 554 that quotes the body's token line, as some filters do (N-2).</summary>
+    public bool RejectDataQuotingBody { get; set; }
+
     public ConcurrentQueue<MimeMessage> Messages { get; } = new();
 
     private async Task AcceptAsync()
@@ -92,7 +95,15 @@ internal sealed class FakeSmtpServer : IAsyncDisposable
 
                         using (var mime = new MemoryStream(Encoding.UTF8.GetBytes(data.ToString())))
                         {
-                            Messages.Enqueue(await MimeMessage.LoadAsync(mime, _stop.Token));
+                            var message = await MimeMessage.LoadAsync(mime, _stop.Token);
+                            if (RejectDataQuotingBody)
+                            {
+                                var quoted = (message.TextBody ?? string.Empty).ReplaceLineEndings(" ");
+                                await writer.WriteLineAsync($"554 5.7.1 Message rejected as spam: {quoted}");
+                                break;
+                            }
+
+                            Messages.Enqueue(message);
                         }
 
                         await writer.WriteLineAsync("250 2.0.0 Ok: queued");

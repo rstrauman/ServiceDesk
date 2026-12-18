@@ -123,6 +123,24 @@ public sealed class EmailMessageTests
     }
 
     [Fact]
+    public void N1_MarkUndeliverable_fails_a_bodyless_pending_message_at_once_and_drops_secret_bodies()
+    {
+        var bodyless = Message(secret: true);
+        bodyless.ClearBodies();
+
+        bodyless.MarkUndeliverable("The email has no body.");
+
+        Assert.Equal(EmailStatus.Failed, bodyless.Status);
+        Assert.Equal(1, bodyless.Attempts);
+        Assert.Equal("The email has no body.", bodyless.LastError);
+        Assert.Throws<InvalidOperationException>(() => bodyless.MarkUndeliverable("again"));
+
+        var secret = Message(secret: true);
+        secret.MarkUndeliverable("x");
+        Assert.Null(secret.TextBody);
+    }
+
+    [Fact]
     public void RecordFailedAttempt_truncates_LastError_to_1000_characters()
     {
         var message = Message();

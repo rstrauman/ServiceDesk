@@ -73,7 +73,8 @@ internal sealed class FakeEmailStore : IEmailStore
         {
             IReadOnlyList<EmailMessage> due = [.. _messages
                 .Where(m => m.Status == EmailStatus.Pending && m.NextAttemptAt <= now)
-                .OrderBy(m => m.NextAttemptAt)
+                .OrderByDescending(m => m.ContainsSecret)
+                .ThenBy(m => m.NextAttemptAt)
                 .Take(max)];
             return Task.FromResult(due);
         }
@@ -86,13 +87,16 @@ internal sealed class FakeEmailStore : IEmailStore
         return Task.CompletedTask;
     }
 
-    public Task<int> ClearSentBodiesAsync(DateTime sentBefore, CancellationToken cancellationToken)
+    public Task<int> ClearOldBodiesAsync(DateTime cutoff, CancellationToken cancellationToken)
     {
         Call();
-        LastCutoff = sentBefore;
+        LastCutoff = cutoff;
         lock (_lock)
         {
-            var old = _messages.Where(m => m.Status == EmailStatus.Sent && m.SentAt < sentBefore && m.TextBody is not null).ToList();
+            var old = _messages
+                .Where(m => ((m.Status == EmailStatus.Sent && m.SentAt < cutoff) || (m.Status == EmailStatus.Failed && m.CreatedAt < cutoff))
+                    && m.TextBody is not null)
+                .ToList();
             old.ForEach(m => m.ClearBodies());
             return Task.FromResult(old.Count);
         }

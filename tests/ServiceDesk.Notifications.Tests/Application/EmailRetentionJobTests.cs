@@ -16,7 +16,7 @@ public sealed class EmailRetentionJobTests
     {
         var store = new FakeEmailStore();
         var time = new ManualTimeProvider(_t0);
-        var options = new EmailOptions { RetentionInterval = TimeSpan.FromHours(12), SentBodyRetention = TimeSpan.FromDays(7) };
+        var options = new EmailOptions { RetentionInterval = TimeSpan.FromHours(12), BodyRetention = TimeSpan.FromDays(7) };
         await using var services = new ServiceCollection().AddSingleton(store).AddScoped<IEmailStore>(sp => sp.GetRequiredService<FakeEmailStore>()).BuildServiceProvider();
         using var job = new EmailRetentionJob(
             services.GetRequiredService<IServiceScopeFactory>(), Microsoft.Extensions.Options.Options.Create(options), time, new ListLogger<EmailRetentionJob>());
@@ -37,7 +37,7 @@ public sealed class EmailRetentionJobTests
     }
 
     [Fact]
-    public async Task B013_retention_clears_only_sent_bodies_older_than_the_cutoff()
+    public async Task D048_retention_clears_old_sent_and_failed_bodies_and_keeps_recent_and_pending_ones()
     {
         var store = new FakeEmailStore();
         var time = new ManualTimeProvider(_t0);
@@ -46,7 +46,11 @@ public sealed class EmailRetentionJobTests
         var recent = EmailMessageTests.Message();
         recent.MarkSent(_t0.UtcDateTime.AddDays(-29));
         var pending = EmailMessageTests.Message();
-        await store.AddAsync([old, recent, pending], TestContext.Current.CancellationToken);
+        var oldFailed = EmailMessage.Create("AgentReplied", "f@example.test", "s", "t", "h", false, null, new ManualTimeProvider(_t0.AddDays(-31)));
+        oldFailed.RecordFailedAttempt("x", _t0.UtcDateTime.AddDays(-31), EmailRetrySchedule.Default, maxAttempts: 1);
+        var recentFailed = EmailMessage.Create("AgentReplied", "f@example.test", "s", "t", "h", false, null, new ManualTimeProvider(_t0.AddDays(-29)));
+        recentFailed.RecordFailedAttempt("x", _t0.UtcDateTime.AddDays(-29), EmailRetrySchedule.Default, maxAttempts: 1);
+        await store.AddAsync([old, recent, pending, oldFailed, recentFailed], TestContext.Current.CancellationToken);
         await using var services = new ServiceCollection().AddSingleton(store).AddScoped<IEmailStore>(sp => sp.GetRequiredService<FakeEmailStore>()).BuildServiceProvider();
         using var job = new EmailRetentionJob(
             services.GetRequiredService<IServiceScopeFactory>(), Microsoft.Extensions.Options.Options.Create(new EmailOptions()), time, new ListLogger<EmailRetentionJob>());
@@ -58,5 +62,9 @@ public sealed class EmailRetentionJobTests
         Assert.Equal(EmailStatus.Sent, old.Status);
         Assert.NotNull(recent.TextBody);
         Assert.NotNull(pending.TextBody);
+        Assert.Null(oldFailed.TextBody);
+        Assert.Null(oldFailed.HtmlBody);
+        Assert.Equal(EmailStatus.Failed, oldFailed.Status);
+        Assert.NotNull(recentFailed.TextBody);
     }
 }

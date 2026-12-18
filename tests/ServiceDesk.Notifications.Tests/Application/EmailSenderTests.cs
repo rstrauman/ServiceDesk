@@ -17,7 +17,7 @@ public sealed class EmailSenderTests
         await harness.StartAsync();
         await harness.WaitUntilIdleAsync(1, _t0 + _sweep);
 
-        await harness.QueueAuthAsync(secret: false);
+        await harness.QueueEventAsync();
 
         // The fake clock never moves, so only the signal can have woken the sender.
         await harness.WaitUntilIdleAsync(2, _t0 + _sweep);
@@ -56,7 +56,7 @@ public sealed class EmailSenderTests
         await harness.StartAsync();
         await harness.WaitUntilIdleAsync(1, _t0 + _sweep);
 
-        await harness.QueueAuthAsync(secret: true);
+        await harness.QueueAuthAsync();
 
         await harness.WaitUntilIdleAsync(2, _t0 + _sweep);
         Assert.Single(harness.Transport.Sent);
@@ -71,7 +71,7 @@ public sealed class EmailSenderTests
     {
         await using var harness = new SenderHarness();
         harness.Transport.Failure = () => new IOException("connection refused");
-        await harness.QueueAuthAsync(secret: true);
+        await harness.QueueAuthAsync();
         await harness.StartAsync();
 
         // Attempt 1 at t0 (startup sweep); retries 1, 5, 15, 60 and 240 minutes after each failure.
@@ -117,7 +117,7 @@ public sealed class EmailSenderTests
         Assert.Equal(6, harness.Transport.Attempts);
         Assert.Null(failed.TextBody);
         Assert.Null(failed.HtmlBody);
-        Assert.Equal("System.IO.IOException: connection refused", failed.LastError);
+        Assert.Equal("System.IO.IOException", failed.LastError); // A secret: type names only (N-2).
         var warning = Assert.Single(harness.Logger.Lines, l => l.Level == LogLevel.Warning);
         Assert.Contains("failed 6 attempts and is marked Failed", warning.Message, StringComparison.Ordinal);
         Assert.Contains("System.IO.IOException", warning.Message, StringComparison.Ordinal);
@@ -129,7 +129,7 @@ public sealed class EmailSenderTests
     {
         await using var harness = new SenderHarness(new EmailOptions { MaxAttempts = 2, RetryDelays = [TimeSpan.FromSeconds(30)] });
         harness.Transport.Failure = () => new IOException("down");
-        await harness.QueueAuthAsync(secret: false);
+        await harness.QueueEventAsync();
         await harness.StartAsync();
 
         await harness.WaitUntilIdleAsync(2, _t0 + TimeSpan.FromSeconds(30)); // #1 was cut short by the queueing signal.
@@ -147,7 +147,7 @@ public sealed class EmailSenderTests
     {
         await using var harness = new SenderHarness();
         harness.Transport.Failure = () => new InvalidOperationException("535 5.7.8 rejected mailer@example.test / Smtp-Pa55-9c1e for ada@example.test");
-        await harness.QueueAuthAsync();
+        await harness.QueueEventAsync(); // Not a secret, so the scrubbed reply text is kept.
         await harness.StartAsync();
 
         await harness.WaitUntilIdleAsync(2, _t0 + TimeSpan.FromMinutes(1)); // #1 was cut short by the queueing signal.

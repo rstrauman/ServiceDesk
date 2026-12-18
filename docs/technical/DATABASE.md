@@ -80,12 +80,12 @@ Index: unique `TokenHash`. Filtered index on `Email WHERE AcceptedAt IS NULL AND
 | `EventType` | varchar(40) (`LoginSucceeded`, `LoginFailed`, `LockedOut`, `PasswordResetRequested`, `PasswordResetCompleted`, `InvitationSent`, `InvitationAccepted`, `RoleChanged`, `UserDeactivated`, `UserReactivated`) |
 | `ActorUserId`, `TargetUserId` | uniqueidentifier NULL |
 | `OccurredAt` | datetime2(3) |
-| `IpAddress` | varchar(45) (IPv6) |
+| `IpAddress` | varchar(45) NULL (IPv6) | NULL only for events with no web request, such as seeders (D-049) |
 | `Details` | json NULL (e.g. old and new roles). **Never passwords or tokens.** |
 
 - Retention: kept at least 1 year (N-9). There is no purge in MVP.
 - Indexes: (`TargetUserId`, `OccurredAt`), (`OccurredAt`).
-- Failed logins for unknown emails are stored with `TargetUserId = NULL`. To avoid storing typed passwords by mistake, only the email's hash goes in `Details`.
+- Failed logins for unknown emails are stored with `TargetUserId = NULL`. To avoid storing typed passwords by mistake, only a **keyed hash** (HMAC-SHA256 with a server secret kept outside the database) of the email goes in `Details` (D-049).
 
 ---
 
@@ -291,15 +291,16 @@ Configuration holds only this table and its outbox (D-021 amendment).
 | `Subject` | nvarchar(200) | |
 | `TextBody` / `HtmlBody` | nvarchar(max) | Rendered at queue time |
 | `Status` | varchar(30) | `Pending`\|`Sent`\|`Failed` |
-| `Attempts` | int | |
+| `Attempts` | int | Every delivery attempt, the successful one included |
 | `NextAttemptAt` | datetime2(3) | Backoff schedule |
 | `LastError` | nvarchar(1000) NULL | Truncated SMTP error, with no credentials |
 | `SourceEventId` | uniqueidentifier NULL | Outbox event that caused the email |
+| `ContainsSecret` | bit | Body holds a one-time secret (auth emails). Bodies are nulled right after sending or the final failure (D-048) |
 | `CreatedAt`, `SentAt` | | |
 
 - Unique (`SourceEventId`, `Template`, `ToAddress`) WHERE `SourceEventId IS NOT NULL`. This makes handlers idempotent under at-least-once delivery (ARCHITECTURE §3.3).
 - Index: (`Status`, `NextAttemptAt`) filtered `Status = 'Pending'`. This is the sender job's queue.
-- **Retention:** bodies contain ticket content (personal data). A daily job nulls `TextBody`/`HtmlBody` on `Sent` rows older than **30 days** and keeps the row as a delivery record (Recommended).
+- **Retention:** bodies contain ticket content (personal data). A daily job nulls `TextBody`/`HtmlBody` on `Sent` **and `Failed`** rows older than **30 days** and keeps the row as a delivery record (D-048).
 - **Auth emails** (verification, reset, invite) carry a one-time token link. Identity queues them directly through the Notifications auth-email contract, **never through the outbox**, so no raw token is ever stored in outbox rows (D-047). Their bodies are nulled **immediately after sending**, and after the final failed attempt, so a live token is never kept in the database.
 
 ---

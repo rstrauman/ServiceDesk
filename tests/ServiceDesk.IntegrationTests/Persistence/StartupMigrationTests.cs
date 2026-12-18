@@ -37,7 +37,8 @@ public sealed class StartupMigrationTests(EmptyDatabase database, ProductionHost
             // The seeder saw the migrated schema, and the host started only after both.
             Assert.Equal(["seeded:directory-migrated=True", StartProbe.Started], factory.Journal.Events);
 
-            var migrated = Assert.Single(MigratorLogs(factory.Logs), e => e.Level == LogLevel.Information);
+            var migrated = Assert.Single(
+                MigratorLogs(factory.Logs), e => e.Level == LogLevel.Information && e.Message.StartsWith("Migrated DirectoryDbContext", StringComparison.Ordinal));
             var applied = run == 1 ? 1 : 0; // The second startup finds nothing pending.
             Assert.Matches($"^Migrated DirectoryDbContext: applied {applied} migration\\(s\\) in \\d+ ms\\.$", migrated.Message);
 

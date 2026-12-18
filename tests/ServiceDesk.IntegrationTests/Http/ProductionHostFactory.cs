@@ -14,12 +14,15 @@ namespace ServiceDesk.IntegrationTests.Http;
 /// <summary>
 /// The real Program in Production over HTTPS (<c>https://servicedesk.test</c>, not localhost), with a temporary
 /// web root holding a built-SPA stand-in: <c>index.html</c> and a hashed <c>main-*.js</c>, and a separate temporary
-/// file-storage root (<c>FileStorage:RootPath</c> is required outside Development).
+/// file-storage root (<c>FileStorage:RootPath</c> is required outside Development), and an SMTP host and sender
+/// (<c>Email:Smtp:Host</c> and <c>From</c> are required outside Development, D-048; nothing is sent, the jobs are off).
 /// </summary>
 public sealed class ProductionHostFactory : WebApplicationFactory<Program>
 {
     public const string IndexMarker = "<!-- sd-test-index -->";
     public const string MainScript = "/main-TEST1234.js";
+    public const string SmtpHost = "smtp.servicedesk.test";
+    public const string SmtpFrom = "ServiceDesk <noreply@servicedesk.test>";
 
     private readonly string _webRoot = System.IO.Directory.CreateTempSubdirectory("sd-prod-").FullName;
     private readonly string _fileRoot = System.IO.Directory.CreateTempSubdirectory("sd-prod-files-").FullName;
@@ -48,7 +51,8 @@ public sealed class ProductionHostFactory : WebApplicationFactory<Program>
     public string FileRoot => _fileRoot;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot);
+        builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot)
+            .UseSetting("Email:Smtp:Host", SmtpHost).UseSetting("Email:Smtp:From", SmtpFrom);
 
     protected override void Dispose(bool disposing)
     {

@@ -1,5 +1,7 @@
+using System.Reflection;
 using ServiceDesk.Configuration;
 using ServiceDesk.Directory;
+using ServiceDesk.Host.Seeding;
 using ServiceDesk.Identity;
 using ServiceDesk.Notifications;
 using ServiceDesk.Ticketing;
@@ -29,5 +31,21 @@ public static class ServiceDeskModules
         api.MapConfigurationEndpoints();
         api.MapNotificationsEndpoints();
         return api;
+    }
+
+    /// <summary>
+    /// Checks the modules' own settings right after <c>Build()</c>, before the host runs (the
+    /// <c>ValidateLocalFileStorage</c> pattern), e.g. the D-047 SMTP TLS guard. Skipped for the build-time OpenAPI export.
+    /// </summary>
+    public static WebApplication ValidateServiceDeskModules(this WebApplication app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        if (ReferenceSeedingRunner.IsDocumentGenerator(Assembly.GetEntryAssembly()?.GetName().Name))
+        {
+            return app;
+        }
+
+        app.Services.ValidateNotificationsModule();
+        return app;
     }
 }

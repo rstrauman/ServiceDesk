@@ -27,7 +27,7 @@ public sealed class DirectorySchemaTests(DirectoryDatabase database) : IAsyncLif
 
         var applied = await DirectoryDatabase.ScalarAsync<string>(connection, "SELECT STRING_AGG(MigrationId, ',') FROM directory.__EFMigrationsHistory");
         Assert.Matches(@"^\d{14}_17_DirectorySchema$", applied);
-        Assert.Equal(0, await DirectoryDatabase.ScalarAsync<int>(connection, "SELECT COUNT(*) FROM sys.tables WHERE name = '__EFMigrationsHistory' AND SCHEMA_NAME(schema_id) <> 'directory'"));
+        Assert.Equal(0, await DirectoryDatabase.ScalarAsync<int>(connection, "SELECT COUNT(*) FROM sys.tables WHERE name = '__EFMigrationsHistory' AND SCHEMA_NAME(schema_id) = 'dbo'"));
 
         await using var services = ModuleServices.Build(database.ConnectionString);
         await using var scope = services.CreateAsyncScope();

@@ -52,7 +52,8 @@ public sealed class ProductionHostFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot)
-            .UseSetting("Email:Smtp:Host", SmtpHost).UseSetting("Email:Smtp:From", SmtpFrom);
+            .UseSetting("Email:Smtp:Host", SmtpHost).UseSetting("Email:Smtp:From", SmtpFrom)
+            .UseTestSecrets();
 
     protected override void Dispose(bool disposing)
     {

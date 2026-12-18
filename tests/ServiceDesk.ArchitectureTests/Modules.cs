@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace ServiceDesk.ArchitectureTests;
 
@@ -26,6 +27,13 @@ internal static class Modules
     public static string RootNamespace(string module) => $"ServiceDesk.{module}";
 
     public static string ContractsNamespace(string module) => $"{RootNamespace(module)}.Contracts";
+
+    /// <summary>
+    /// A namespace-less type the compiler emits into every assembly that needs it (e.g. <c>&lt;&gt;z__ReadOnlyList`1</c>
+    /// for collection expressions). The same name in two modules is not a dependency between them.
+    /// </summary>
+    public static bool IsSharedCompilerGenerated(Type type) =>
+        type.Namespace is null && type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
 
     public static bool IsInNamespace(Type type, string ns) =>
         type.Namespace == ns || (type.Namespace?.StartsWith(ns + ".", StringComparison.Ordinal) ?? false);

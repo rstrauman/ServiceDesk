@@ -1,9 +1,11 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ServiceDesk.Host.Persistence;
 using ServiceDesk.IntegrationTests.Http;
@@ -37,10 +39,14 @@ public sealed class StartupMigrationTests(EmptyDatabase database, ProductionHost
             // The seeder saw the migrated schema, and the host started only after both.
             Assert.Equal(["seeded:directory-migrated=True", StartProbe.Started], factory.Journal.Events);
 
-            var migrated = Assert.Single(
-                MigratorLogs(factory.Logs), e => e.Level == LogLevel.Information && e.Message.StartsWith("Migrated DirectoryDbContext", StringComparison.Ordinal));
-            var applied = run == 1 ? 1 : 0; // The second startup finds nothing pending.
-            Assert.Matches($"^Migrated DirectoryDbContext: applied {applied} migration\\(s\\) in \\d+ ms\\.$", migrated.Message);
+            // One entry per module context, each in registration order; Directory is among them.
+            var migrated = MigratorLogs(factory.Logs).Where(e => e.Level == LogLevel.Information).Select(e => e.Message).ToList();
+            var contexts = factory.Services.GetServices<ModuleDbContextRegistration>().Select(r => r.DbContextType.Name).ToList();
+            Assert.Equal(contexts.Count, migrated.Count);
+            Assert.Contains("DirectoryDbContext", contexts);
+            var applied = run == 1 ? 1 : 0; // Each context has one migration so far; the second startup finds nothing pending.
+            Assert.All(contexts.Zip(migrated), pair =>
+                Assert.Matches($"^Migrated {pair.First}: applied {applied} migration\\(s\\) in \\d+ ms\\.$", pair.Second));
 
             using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), Ct);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -87,7 +93,8 @@ public sealed class StartupMigrationTests(EmptyDatabase database, ProductionHost
 
         var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
 
-        Assert.Contains(Flatten(error), e => e.Message.Contains("Migrating DirectoryDbContext failed (Microsoft.Data.SqlClient.SqlException", StringComparison.Ordinal));
+        // The first registered module context is the first to fail.
+        Assert.Contains(Flatten(error), e => Regex.IsMatch(e.Message, @"^Migrating \w+DbContext failed \(Microsoft\.Data\.SqlClient\.SqlException"));
         Assert.Contains(MigratorLogs(logs), e => e.Level == LogLevel.Critical);
         Assert.All(Flatten(error), e => Assert.DoesNotContain("unused-9f2e", e.Message, StringComparison.Ordinal));
     }

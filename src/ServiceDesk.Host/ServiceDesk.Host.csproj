@@ -4,6 +4,8 @@
     <!-- Export the OpenAPI document at build time to src/web/openapi.json (API_CONTRACTS §1.7). -->
     <OpenApiDocumentsDirectory>$(SpaRoot)</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+    <!-- Development secrets (Seeding:Admin:*, Identity:AuditEmailHashKey) via `dotnet user-secrets` (D-047, D-049). -->
+    <UserSecretsId>1c397ea1-3264-422d-9f71-e4a072dc7a8e</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />

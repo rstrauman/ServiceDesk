@@ -45,6 +45,7 @@ public static class ServiceDeskModules
             return app;
         }
 
+        app.ValidateIdentityModule();
         app.Services.ValidateNotificationsModule();
         return app;
     }

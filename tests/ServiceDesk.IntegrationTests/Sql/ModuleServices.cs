@@ -45,6 +45,16 @@ internal static class TestDefaults
         Environment.SetEnvironmentVariable("Database__MigrateAtStartup", "false");
 
     /// <summary>
+    /// Reference seeding is off for every test host too, for the same reason: modules register real seeders (B-011),
+    /// which would write to the developer's database. <c>SeedingHostFactory</c> turns it back on for its test database.
+    /// </summary>
+    [ModuleInitializer]
+#pragma warning disable CA2255 // See above.
+    internal static void DisableReferenceSeeding() =>
+#pragma warning restore CA2255
+        Environment.SetEnvironmentVariable("Seeding__Enabled", "false");
+
+    /// <summary>
     /// The email sender and retention jobs (B-013) would query the database of whatever host starts them, the
     /// developer's included, so they are off for every host in this process. Email tests turn them on with
     /// <c>["Email:JobsEnabled"] = "true"</c>.

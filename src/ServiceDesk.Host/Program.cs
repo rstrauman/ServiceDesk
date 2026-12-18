@@ -22,7 +22,8 @@ app.ValidateLocalFileStorage();
 // Fails here if Database or Seeding settings are invalid, or a module DbContext is registered wrongly.
 app.ValidateServiceDeskDatabase();
 
-// Fails here if a module's settings are unsafe, e.g. SMTP without TLS outside Development (D-047).
+// Fails here if a module's settings are unsafe: SMTP without TLS outside Development (D-047), or a misplaced
+// or missing Identity secret (D-047, D-049).
 app.ValidateServiceDeskModules();
 
 // Also serves the built Angular app from wwwroot (ARCHITECTURE §3.1), before routing and authorization.

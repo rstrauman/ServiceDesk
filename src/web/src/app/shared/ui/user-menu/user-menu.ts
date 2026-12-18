@@ -103,11 +103,19 @@ let nextId = 0;
           </button>
         }
       }
-      @for (area of switchTargets(); track area) {
-        <a mat-menu-item class="switch" [routerLink]="'/' + area">
-          <mat-icon [svgIcon]="areaIcons[area]" aria-hidden="true" />
-          <span>Go to {{ areaLabels[area] }}</span>
-        </a>
+      @if (switchTargets().length) {
+        <!-- D-009 area switcher: its own labelled group between dividers. -->
+        <mat-divider />
+        <div class="switcher" role="group" aria-labelledby="{{ identityId }}-switch">
+          <div class="group-label" id="{{ identityId }}-switch">Switch area</div>
+          @for (area of switchTargets(); track area) {
+            <a mat-menu-item class="switch" [routerLink]="'/' + area">
+              <mat-icon [svgIcon]="areaIcons[area]" aria-hidden="true" />
+              <span>Go to {{ areaLabels[area] }}</span>
+            </a>
+          }
+        </div>
+        <mat-divider />
       }
       @if (accountLink(); as link) {
         <a mat-menu-item [routerLink]="link">
@@ -140,6 +148,12 @@ let nextId = 0;
       color: var(--sd-sys-on-surface-muted);
       font: var(--sd-sys-type-caption);
       overflow-wrap: anywhere;
+    }
+
+    .group-label {
+      padding: var(--sd-sys-space-2) var(--sd-sys-space-4) var(--sd-sys-space-1);
+      color: var(--sd-sys-on-surface-muted);
+      font: var(--sd-sys-type-label);
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

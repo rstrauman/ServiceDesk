@@ -1,0 +1,63 @@
+// Public pages are mobile-first (SCREENS §1, §6): one column that works from 320 CSS px, centred
+// on wider screens. Colours, spacing and type come from --sd-sys-* tokens only.
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--sd-sys-canvas);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sd-sys-space-2);
+  min-height: var(--sd-sys-topbar-height);
+  padding-inline: var(--sd-sys-space-4) var(--sd-sys-space-2);
+  border-block-end: var(--sd-sys-border-width) solid var(--sd-sys-border);
+  background: var(--sd-sys-surface);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sd-sys-space-2);
+  min-width: 0;
+  color: var(--sd-sys-on-surface);
+  font: var(--sd-sys-type-title-md);
+  font-family: var(--sd-sys-font-display);
+
+  .logo {
+    flex: none;
+    color: var(--sd-sys-brand);
+  }
+}
+
+.main {
+  flex: 1 1 auto;
+  padding: var(--sd-sys-space-5) var(--sd-sys-space-4);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+// As wide as the screen on phones; a narrow column (60 % of the form width) above that.
+.card {
+  max-width: calc(var(--sd-sys-content-form-max) * 0.6);
+  margin-inline: auto;
+}
+
+@media (min-width: 600px) {
+  .main {
+    padding-block: var(--sd-sys-space-8);
+  }
+
+  .card {
+    padding: var(--sd-sys-space-6);
+    border: var(--sd-sys-border-width) solid var(--sd-sys-border);
+    border-radius: var(--sd-sys-radius-lg);
+    background: var(--sd-sys-surface);
+  }
+}

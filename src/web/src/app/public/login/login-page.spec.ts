@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { axeViolations } from '../../../testing/axe';
 import { USERS, Viewport, createAppHarness, el, setTheme, settle } from '../../../testing/shell';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { AuthService } from '../../core/auth/auth.service';
 
 const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
@@ -15,6 +16,8 @@ const INVALID = {
   code: 'invalid-credentials',
   traceId: TRACE,
 };
+/** The sign-in error banner (S1: no live role; read through focus on its named group). */
+const BANNER = '.messages .banner';
 const text = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim();
 
 async function open(url = '/login', viewport: Viewport = 'drawer') {
@@ -123,12 +126,18 @@ describe('P-1 LoginPage (/login)', () => {
     fill(root);
     q<HTMLInputElement>(root, 'input[type="checkbox"]').click();
     const button = q<HTMLButtonElement>(root, 'button[type="submit"]');
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
     button.click();
     await settle();
     harness.fixture.detectChanges();
 
-    // Pending: still focusable (aria-disabled), labelled as busy, and inert.
+    // Pending: still focusable (aria-disabled, not disabled), labelled as busy, and inert.
     expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.disabled).toBe(false);
+    // N1: keeps the filled style, muted through --sd-sys-brand-busy, and says so politely.
+    expect(button.classList).toContain('busy');
+    expect(button.classList).not.toContain('mat-mdc-button-disabled');
+    expect(announce).toHaveBeenCalledWith('Signing in', 'polite');
     expect(text(button)).toBe('Signing in…');
     expect(root.querySelector('form')?.getAttribute('aria-busy')).toBe('true');
     button.click();
@@ -145,11 +154,16 @@ describe('P-1 LoginPage (/login)', () => {
     expect(TestBed.inject(Router).url).toBe('/workspace');
   });
 
-  it('shows one generic message for invalid-credentials, announced, with focus moved to it', async () => {
+  it('shows one generic message for invalid-credentials, with focus moved to it', async () => {
     const { harness, root } = await open();
     await failWith(harness, INVALID, 401);
 
-    const alert = q(root, '[role="alert"]');
+    const alert = q(root, BANNER);
+    // S1: read once, through focus on a named group; the banner itself is not a live region.
+    expect(root.querySelector('[role="alert"], .messages [role="status"]')).toBeNull();
+    const group = q(root, '.messages');
+    expect(group.getAttribute('role')).toBe('group');
+    expect(group.getAttribute('aria-label')).toBe('Sign-in problem');
     expect(text(alert.querySelector('.message'))).toBe(
       "We couldn't sign you in with that email and password. Check them and try again.",
     );
@@ -171,7 +185,7 @@ describe('P-1 LoginPage (/login)', () => {
     await failWith(harness, { status: 429, code: 'rate-limited', traceId: TRACE }, 429, {
       'Retry-After': '30',
     });
-    const alert = q(root, '[role="alert"]');
+    const alert = q(root, BANNER);
     expect(text(alert.querySelector('.tick'))).toBe('in 30 s.');
     expect(text(alert.querySelector('.message'))).toMatch(
       /^Too many attempts\. Try again in 30 s\./,
@@ -179,10 +193,29 @@ describe('P-1 LoginPage (/login)', () => {
     expect(document.activeElement).toBe(q(root, '.messages'));
   });
 
+  it('429: Sign in is aria-disabled while the countdown runs, and works again after (N3)', async () => {
+    const { harness, root, http } = await open();
+    await failWith(harness, { status: 429, code: 'rate-limited' }, 429, { 'Retry-After': '1' });
+    const button = q<HTMLButtonElement>(root, 'button[type="submit"]');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.classList).toContain('busy');
+    button.click();
+    http.expectNone('/api/auth/login'); // blocked while counting down
+
+    await new Promise((r) => setTimeout(r, 1100));
+    await harness.fixture.whenStable();
+    expect(button.hasAttribute('aria-disabled')).toBe(false);
+    expect(text(root.querySelector(`${BANNER} .message`))).toBe('You can try again now.');
+    button.click();
+    http.expectOne('/api/auth/login').flush(USERS.agent);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/workspace');
+  });
+
   it('429 without Retry-After: a generic "wait a moment" message', async () => {
     const { harness, root } = await open();
     await failWith(harness, { status: 429, code: 'rate-limited' }, 429);
-    expect(text(root.querySelector('[role="alert"] .message'))).toBe(
+    expect(text(root.querySelector(`${BANNER} .message`))).toBe(
       'Too many attempts. Wait a moment, then try again.',
     );
   });
@@ -214,14 +247,20 @@ describe('P-1 LoginPage (/login)', () => {
     } else {
       await failWith(harness, body, status);
     }
-    expect(text(root.querySelector('[role="alert"] .message'))).toBe(message);
+    expect(text(root.querySelector(`${BANNER} .message`))).toBe(message);
   });
 
-  it('Retry in the banner submits again', async () => {
+  it('Retry in the banner submits again, keeping focus on the submit button (N2)', async () => {
     const { harness, root, http } = await open();
     await failWith(harness, { status: 500, code: 'server-error', traceId: TRACE }, 500);
-    expect(text(root.querySelector('[role="alert"] .reference'))).toBe(`Reference: ${TRACE}`);
-    q<HTMLButtonElement>(root, '[role="alert"] button').click();
+    expect(text(root.querySelector(`${BANNER} .reference`))).toBe(`Reference: ${TRACE}`);
+    const retry = q<HTMLButtonElement>(root, `${BANNER} button`);
+    retry.focus();
+    retry.click();
+    await settle();
+    harness.fixture.detectChanges();
+    expect(root.querySelector(BANNER)).toBeNull(); // the Retry button is gone…
+    expect(document.activeElement).toBe(q(root, 'button[type="submit"]')); // …focus is not lost
     http.expectOne('/api/auth/login').flush(USERS.requester);
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/portal');
@@ -258,30 +297,96 @@ describe('P-1 LoginPage (/login)', () => {
       expect(TestBed.inject(AuthService).user()).toEqual(user);
     });
 
-    it('a staff account with no role stays on the page with a message', async () => {
-      const { harness, root, http } = await open();
+    it('a staff account with no role lands on /no-access (D-051), even with a returnUrl', async () => {
+      const { harness, root, http } = await open('/login?returnUrl=%2Fworkspace');
       fill(root);
       await submit(harness);
       http.expectOne('/api/auth/login').flush(USERS.noRole);
       await harness.fixture.whenStable();
-      expect(TestBed.inject(Router).url).toBe('/login');
-      expect(text(root.querySelector('[role="alert"] .message'))).toBe(
-        "You don't have permission to do that.",
-      );
+      expect(TestBed.inject(Router).url).toBe('/no-access');
+      expect(text(el(harness).querySelector('main h1'))).toBe('No access yet');
+      expect(root.querySelector(BANNER)).toBeNull();
     });
   });
 
-  it('says "Your session expired" after a 401 redirect, politely', async () => {
+  it('says "Your session expired" after a 401 redirect, announced politely after render (N4)', async () => {
     const harness = await createAppHarness('/workspace', 'drawer');
+    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
     TestBed.inject(AuthService).handleUnauthenticated();
     await harness.fixture.whenStable();
     const root = el(harness);
     expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fworkspace');
-    const notice = q(root, '[role="status"]');
-    expect(text(notice.querySelector('.message'))).toBe(
-      'Your session expired. Sign in again to continue.',
+    const message = 'Your session expired. Sign in again to continue.';
+    expect(text(root.querySelector('.messages .message'))).toBe(message);
+    // Shown without a live role (a region inserted with its text may not be read); announced
+    // through LiveAnnouncer instead, once, after the page rendered.
+    expect(root.querySelector('[role="alert"], .messages [role="status"]')).toBeNull();
+    expect(announce).toHaveBeenCalledWith(message, 'polite');
+    expect(announce.mock.calls.filter(([m]) => m === message)).toHaveLength(1);
+
+    // Gone once the user submits; the sign-in outcome takes over.
+    fill(root);
+    await submit(harness);
+    expect(root.querySelector('.messages .message')).toBeNull();
+    TestBed.inject(HttpTestingController).expectOne('/api/auth/login').flush(USERS.agent);
+    await harness.fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/workspace');
+  });
+
+  describe('session check fails (N7: /me gets a network error or a 5xx)', () => {
+    it.each([
+      ['a network error', 0],
+      ['a 503', 503],
+    ])(
+      'says ServiceDesk could not be reached on %s; Retry continues to the returnUrl',
+      async (_case, status) => {
+        const harness = await createAppHarness('/workspace/incidents', 'drawer', {
+          user: 'unknown',
+          noWait: true,
+        });
+        await settle();
+        const http = TestBed.inject(HttpTestingController);
+        const me = http.expectOne('/api/auth/me');
+        if (status === 0) me.error(new ProgressEvent('error'), { status: 0 });
+        else
+          me.flush({ status, code: 'server-error', traceId: TRACE }, { status, statusText: 'No' });
+        await harness.fixture.whenStable();
+
+        const root = el(harness);
+        expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fworkspace%2Fincidents');
+        expect(text(root.querySelector('.messages .message'))).toBe(
+          "We couldn't reach ServiceDesk. Check your connection and try again.",
+        );
+        expect(await axeViolations()).toEqual([]);
+
+        q<HTMLButtonElement>(root, '.messages button').click();
+        await settle();
+        // Focus moves to the email field rather than falling to <body> with the banner gone.
+        expect(document.activeElement).toBe(q(root, 'input[type="email"]'));
+        http.expectOne('/api/auth/me').flush(USERS.agent);
+        await settle();
+        await harness.fixture.whenStable();
+        expect(TestBed.inject(Router).url).toBe('/workspace/incidents');
+      },
     );
-    expect(root.querySelector('[role="alert"]')).toBeNull();
+
+    it('shows the form normally if the retry finds no session', async () => {
+      const harness = await createAppHarness('/login', 'drawer', { user: 'unknown', noWait: true });
+      await settle();
+      const http = TestBed.inject(HttpTestingController);
+      http.expectOne('/api/auth/me').error(new ProgressEvent('error'), { status: 0 });
+      await settle();
+      await harness.fixture.whenStable();
+      const root = el(harness);
+      expect(root.querySelector('.messages .message')).not.toBeNull();
+
+      q<HTMLButtonElement>(root, '.messages button').click();
+      http.expectOne('/api/auth/me').flush({ status: 401 }, { status: 401, statusText: 'No' });
+      await settle();
+      await harness.fixture.whenStable();
+      expect(root.querySelector('.messages .message')).toBeNull();
+      expect(TestBed.inject(Router).url).toBe('/login');
+    });
   });
 
   it('has a show-password toggle (WCAG 3.3.8)', async () => {
@@ -289,6 +394,10 @@ describe('P-1 LoginPage (/login)', () => {
     const toggle = q<HTMLButtonElement>(root, 'button[aria-label="Show password"]');
     const password = q<HTMLInputElement>(root, 'input[autocomplete="current-password"]');
     expect(toggle.type).toBe('button');
+    // N5: a tooltip like the shell's icon buttons; it repeats the aria-label, so Material doesn't
+    // add it as a duplicate description.
+    expect(toggle.classList).toContain('mat-mdc-tooltip-trigger');
+    expect(toggle.hasAttribute('aria-describedby')).toBe(false);
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     toggle.click();
     await harness.fixture.whenStable();

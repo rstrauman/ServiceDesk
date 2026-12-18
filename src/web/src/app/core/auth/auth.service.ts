@@ -3,6 +3,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Observable, catchError, firstValueFrom, map, of, tap, throwError } from 'rxjs';
 import { SKIP_AUTH_REDIRECT } from '../http/http-context';
+import { toProblem } from '../http/problem';
+import { ProblemDetails } from '../../shared/ui/ticket-types';
 import { Area, areaOfUrl, areasOf, homeUrl } from './areas';
 import { CurrentUser, LoginRequest } from './current-user';
 
@@ -28,6 +30,7 @@ export class AuthService {
   /** `undefined` until known; `null` when signed out. */
   private readonly state = signal<CurrentUser | null | undefined>(undefined);
   private readonly expired = signal(false);
+  private readonly checkFailed = signal<ProblemDetails | null>(null);
   /** Bumped on every explicit change, so a slower in-flight `/me` can't overwrite it. */
   private generation = 0;
   private inFlight: Promise<CurrentUser | null> | null = null;
@@ -46,6 +49,12 @@ export class AuthService {
   });
   /** Set when an API call got `401`; the sign-in page shows "Your session expired" (SCREENS §5). */
   readonly sessionExpired = this.expired.asReadonly();
+  /**
+   * The last `/me` failure that wasn't a `401` (network, 5xx): whether a session exists is
+   * unknown, so the sign-in page says the server couldn't be reached instead of just showing the
+   * form. Cleared when `/me` answers or the state is set.
+   */
+  readonly sessionCheckFailure = this.checkFailed.asReadonly();
 
   /**
    * Resolves the current user, calling `/me` at most once at a time. Concurrent callers share
@@ -61,6 +70,7 @@ export class AuthService {
       return this.inFlight;
     }
     const generation = this.generation;
+    this.checkFailed.set(null);
     const request = firstValueFrom(
       this.http.get<CurrentUser>(AUTH_ME_URL, { context: skipAuthRedirect() }),
     ).then(
@@ -69,12 +79,12 @@ export class AuthService {
         return this.state() ?? null;
       },
       (error: unknown) => {
-        if (
-          generation === this.generation &&
-          error instanceof HttpErrorResponse &&
-          error.status === 401
-        ) {
-          this.state.set(null);
+        if (generation === this.generation) {
+          if (error instanceof HttpErrorResponse && error.status === 401) {
+            this.state.set(null);
+          } else {
+            this.checkFailed.set(toProblem(error));
+          }
         }
         return this.state() ?? null;
       },
@@ -140,6 +150,7 @@ export class AuthService {
   /** Sets the user directly (after login, and in tests). */
   set(user: CurrentUser | null): void {
     this.generation++;
+    this.checkFailed.set(null);
     this.state.set(user);
   }
 }

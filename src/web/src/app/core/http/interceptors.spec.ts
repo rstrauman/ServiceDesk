@@ -44,7 +44,7 @@ describe('authInterceptor (401 → sign-in, SCREENS §5)', () => {
     // The caller still gets the error.
     expect((errors[0] as HttpErrorResponse).status).toBe(401);
     // The sign-in page says why (SCREENS §5).
-    expect(harness.fixture.nativeElement.querySelector('[role="status"]')?.textContent).toContain(
+    expect(harness.fixture.nativeElement.querySelector('.messages')?.textContent).toContain(
       'Your session expired',
     );
   });

@@ -17,11 +17,20 @@ export interface ProblemMessage {
 export const NETWORK_ERROR = 'network-error';
 
 /**
+ * Pseudo-code for a failed session check (`GET /api/auth/me` got a network error or a 5xx), so
+ * whether the user is signed in is unknown. Set by the SPA, never sent by the API.
+ */
+export const SESSION_CHECK_FAILED = 'session-check-failed';
+
+/**
  * Messages per API_CONTRACTS §1.3 `code`, worded per SCREENS §5 where it gives the copy and in
  * DESIGN_SYSTEM §6 voice otherwise (what happened, what to do next). `{subject}` is the thing the
  * screen shows ("ticket", "incident").
  */
-const MESSAGES: Record<ProblemCode | typeof NETWORK_ERROR, ProblemMessage> = {
+const MESSAGES: Record<
+  ProblemCode | typeof NETWORK_ERROR | typeof SESSION_CHECK_FAILED,
+  ProblemMessage
+> = {
   validation: {
     message: 'Some fields need attention. Fix them and try again.',
     action: null,
@@ -131,6 +140,13 @@ const MESSAGES: Record<ProblemCode | typeof NETWORK_ERROR, ProblemMessage> = {
     tone: 'error',
     icon: 'error',
   },
+  [SESSION_CHECK_FAILED]: {
+    message: "We couldn't reach ServiceDesk. Check your connection and try again.",
+    action: 'retry',
+    reference: true,
+    tone: 'error',
+    icon: 'wifi_off',
+  },
   [NETWORK_ERROR]: {
     message: "Can't reach ServiceDesk. Check your connection and try again.",
     action: 'retry',
@@ -153,6 +169,7 @@ const UNKNOWN: ProblemMessage = {
 const USES_DETAIL = new Set(['invalid-transition', 'conflict']);
 
 export function problemKey(problem: ProblemDetails): string | undefined {
+  if (problem.code === SESSION_CHECK_FAILED) return SESSION_CHECK_FAILED;
   return problem.status === 0 ? NETWORK_ERROR : problem.code;
 }
 

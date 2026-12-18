@@ -13,6 +13,10 @@ export const routes: Routes = [
     loadChildren: () => import('./public/public.routes').then((m) => m.loginRoutes),
   },
   {
+    path: 'no-access',
+    loadChildren: () => import('./public/public.routes').then((m) => m.noAccessRoutes),
+  },
+  {
     path: 'portal',
     canMatch: [areaGuard('portal')],
     loadChildren: () => import('./portal/portal.routes').then((m) => m.portalRoutes),

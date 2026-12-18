@@ -88,14 +88,50 @@ describe('route guards', () => {
       expect(url()).toBe(expected);
     });
 
-    it('a staff account with no role is not let into any area', async () => {
-      await createAppHarness('/workspace', 'full', { user: USERS.noRole });
-      expect(url()).toBe('/login');
-    });
+    it.each(['/workspace', '/admin/users', '/portal', '/', '/login?returnUrl=%2Fworkspace'])(
+      'staff with no role: %s → /no-access (D-051)',
+      async (target) => {
+        const harness = await createAppHarness(target, 'full', { user: USERS.noRole });
+        expect(url()).toBe('/no-access');
+        expect(el(harness).querySelector('main h1')?.textContent).toBe('No access yet');
+      },
+    );
 
     it('keeps the deep link when the area is allowed', async () => {
       await createAppHarness('/admin/audit-log', 'full', { user: USERS.agentAdmin });
       expect(url()).toBe('/admin/audit-log');
+    });
+  });
+
+  describe('/no-access (P-8, D-051)', () => {
+    it('opens for a signed-in user with no area', async () => {
+      await createAppHarness('/no-access', 'full', { user: USERS.noRole });
+      expect(url()).toBe('/no-access');
+    });
+
+    it('sends a signed-out user to /login', async () => {
+      await createAppHarness('/no-access', 'full', { user: null });
+      expect(url()).toBe('/login');
+    });
+
+    it.each([
+      ['requester', USERS.requester, '/portal'],
+      ['Agent', USERS.agent, '/workspace'],
+      ['Admin only', USERS.admin, '/admin'],
+    ])('sends a %s to their home area %s', async (_name, user, home) => {
+      await createAppHarness('/no-access', 'full', { user });
+      expect(url()).toBe(home);
+    });
+
+    it('waits for /me when the user is not known yet', async () => {
+      const harness = await createAppHarness('/no-access', 'full', {
+        user: 'unknown',
+        noWait: true,
+      });
+      await settle();
+      TestBed.inject(HttpTestingController).expectOne('/api/auth/me').flush(USERS.noRole);
+      await harness.fixture.whenStable();
+      expect(url()).toBe('/no-access');
     });
   });
 

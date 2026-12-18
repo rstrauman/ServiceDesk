@@ -9,7 +9,7 @@ describe('areas (SCREENS §1, D-009)', () => {
     ['Team Lead', USERS.teamLead, ['workspace'], '/workspace'],
     ['Admin only', USERS.admin, ['admin'], '/admin'],
     ['Agent + Admin', USERS.agentAdmin, ['workspace', 'admin'], '/workspace'],
-    ['staff without a role', USERS.noRole, [], null],
+    ['staff without a role (D-051)', USERS.noRole, [], '/no-access'],
   ] as const)('%s → areas %j, home %s', (_case, user, areas, home) => {
     expect(areasOf(user)).toEqual(areas);
     expect(homeUrl(user)).toBe(home);
@@ -85,8 +85,9 @@ describe('areas (SCREENS §1, D-009)', () => {
       expect(postLoginUrl(user, returnUrl)).toBe(expected);
     });
 
-    it('is null for a user with no area', () => {
-      expect(postLoginUrl(USERS.noRole, '/workspace')).toBeNull();
+    it('is /no-access for a user with no area, whatever the returnUrl (D-051)', () => {
+      expect(postLoginUrl(USERS.noRole, '/workspace')).toBe('/no-access');
+      expect(postLoginUrl(USERS.noRole, null)).toBe('/no-access');
     });
   });
 });

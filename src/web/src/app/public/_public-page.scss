@@ -1,0 +1,21 @@
+// Shared by the public pages for the content they project into `app-public-layout`.
+@mixin heading {
+  h1 {
+    margin: 0 0 var(--sd-sys-space-2);
+    font: var(--sd-sys-type-display-md);
+  }
+
+  .intro {
+    margin: 0 0 var(--sd-sys-space-5);
+    color: var(--sd-sys-on-surface-muted);
+    font: var(--sd-sys-type-body-md);
+  }
+}
+
+// The primary action while it is busy or blocked: the filled colours stay, muted towards the
+// text colour (`--sd-sys-brand-busy`). That moves the fill away from `--sd-sys-on-brand` in both
+// themes, so the label keeps at least the brand pair's contrast.
+@mixin busy-button {
+  --mat-button-filled-container-color: var(--sd-sys-brand-busy);
+  cursor: progress;
+}

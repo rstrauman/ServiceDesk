@@ -38,10 +38,13 @@ export function areasOf(user: CurrentUser): Area[] {
   return areas;
 }
 
-/** `/portal`, `/workspace` or `/admin`; `null` for a staff account without any role. */
-export function homeUrl(user: CurrentUser): string | null {
+/** P-8 (D-051): where a signed-in user with no area (staff without a role) lands. */
+export const NO_ACCESS_URL = '/no-access';
+
+/** `/portal`, `/workspace` or `/admin`; `/no-access` for a staff account without any role. */
+export function homeUrl(user: CurrentUser): string {
   const [home] = areasOf(user);
-  return home ? `/${home}` : null;
+  return home ? `/${home}` : NO_ACCESS_URL;
 }
 
 /** The area an in-app URL belongs to, or `null` (public pages, unknown paths, bad input). */
@@ -61,9 +64,9 @@ export function canOpenUrl(user: CurrentUser, url: string): boolean {
 
 /**
  * Where to go after sign-in (SCREENS §1): the `returnUrl` if it is a safe same-origin path in an
- * area the user can open, otherwise the user's home area. `null` when the user has no area.
+ * area the user can open, otherwise the user's home area (`/no-access` without one, D-051).
  */
-export function postLoginUrl(user: CurrentUser, returnUrl: unknown): string | null {
+export function postLoginUrl(user: CurrentUser, returnUrl: unknown): string {
   const safe = sanitizeReturnUrl(returnUrl);
   if (safe !== null && canOpenUrl(user, safe)) {
     return safe;

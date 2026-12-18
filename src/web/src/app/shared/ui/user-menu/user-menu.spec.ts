@@ -43,6 +43,15 @@ describe('UserMenu (B-012)', () => {
   it('Agent + Admin: an area switcher to the other area (D-009)', async () => {
     const { harness, items } = await inArea('/workspace', USERS.agentAdmin);
     expect(items.map((i) => text(i))).toEqual(['Go to Admin', 'Account', 'Sign out']);
+    // N6: the switcher is its own group, labelled "Switch area", set apart by dividers.
+    const group = q(document, '.sd-user-menu [role="group"]');
+    const label = document.getElementById(group.getAttribute('aria-labelledby') ?? '');
+    expect(text(label)).toBe('Switch area');
+    expect([...group.querySelectorAll('[role="menuitem"]')].map((i) => text(i))).toEqual([
+      'Go to Admin',
+    ]);
+    expect(group.previousElementSibling?.getAttribute('role')).toBe('separator');
+    expect(group.nextElementSibling?.getAttribute('role')).toBe('separator');
 
     items[0].click();
     await harness.fixture.whenStable();

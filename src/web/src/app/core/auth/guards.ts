@@ -12,7 +12,7 @@ import { AuthService } from './auth.service';
  * Area guard, used as `canMatch` so an area's lazy chunk isn't even fetched for a user who can't
  * open it. Waits for the user (one `/me` call), so no shell flashes before it is known.
  * - No session → `/login?returnUrl=<the URL being opened>`.
- * - Signed in, wrong area → the user's home area (or `/login` for a staff account with no role).
+ * - Signed in, wrong area → the user's home area (`/no-access` for staff with no role, D-051).
  */
 export function areaGuard(area: Area): CanMatchFn {
   return async (_route, segments) => {
@@ -27,16 +27,16 @@ export function areaGuard(area: Area): CanMatchFn {
     if (areasOf(user).includes(area)) {
       return true;
     }
-    return router.parseUrl(homeUrl(user) ?? '/login');
+    return router.parseUrl(homeUrl(user));
   };
 }
 
-/** `''` → the home area, or sign-in when there is no session. */
+/** `''` → the home area (`/no-access` without one), or sign-in when there is no session. */
 export const homeGuard: CanActivateFn = async () => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const user = await auth.load();
-  return router.parseUrl((user && homeUrl(user)) ?? '/login');
+  return router.parseUrl(user ? homeUrl(user) : '/login');
 };
 
 /**
@@ -59,3 +59,17 @@ function targetUrl(router: Router, segments: readonly UrlSegment[]): string {
   }
   return '/' + segments.map((s) => s.path).join('/');
 }
+
+/**
+ * P-8 `/no-access` (D-051): only for a signed-in user with no area. Anyone with an area goes to
+ * their home area; a signed-out user goes to sign-in.
+ */
+export const noAccessGuard: CanActivateFn = async () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  const user = await auth.load();
+  if (!user) {
+    return router.parseUrl('/login');
+  }
+  return areasOf(user).length === 0 ? true : router.parseUrl(homeUrl(user));
+};

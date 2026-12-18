@@ -54,6 +54,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-047 | Auth emails through a direct Notifications contract (no token in the outbox); SMTP TLS required outside Development; first admin seeded from secrets | Approved | 2026-12-17 |
 | D-048 | Email queue: stored `ContainsSecret` flag; 30-day body wipe also for Failed rows; SMTP host and From required outside Development | Approved | 2026-12-17 |
 | D-049 | Identity: keyed hash for unknown-email audit entries; all valid email characters allowed in usernames; nullable audit IP | Approved | 2026-12-17 |
+| D-050 | Data Protection keys stored in SQL Server (`identity.DataProtectionKeys`) | Approved | 2026-12-18 |
 
 ---
 
@@ -615,4 +616,15 @@ Also clarified in DATABASE §6: `Attempts` counts every attempt, the successful 
    - *Decision:* `AuthAuditLog.IpAddress` is NULL for those events. Every sign-in attempt still records its IP.
    - *Alternative rejected:* a placeholder value such as `system`.
    - Amends DATABASE §2.
+
+## D-050 — Where the Data Protection keys live
+
+**Status:** Approved (2026-12-18) by the Product Owner, at the refinement of #12.
+
+- *Problem:* the session cookie is encrypted with ASP.NET Core Data Protection keys, and no spec said where they are kept. The framework default is the user profile on Windows and memory on Linux containers. A restart or redeploy would then sign everyone out, and several instances couldn't share sessions.
+- *Decision:* store the key ring in SQL Server through the first-party EF Core key store (`Microsoft.AspNetCore.DataProtection.EntityFrameworkCore`, covered by D-019), in the table `identity.DataProtectionKeys`. It is backed up with the database. The keys aren't encrypted again at rest; the database is already the trust boundary, and encryption can be added in M5 hardening.
+- *Alternatives rejected:*
+  - a folder on the file system, which must be shared by every instance and backed up separately;
+  - the framework default, which loses sessions on restart in production.
+- Amends DATABASE §2 and SECURITY §1.
 

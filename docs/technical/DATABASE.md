@@ -89,6 +89,12 @@ Index: unique `TokenHash`. Filtered index on `Email WHERE AcceptedAt IS NULL AND
 
 ---
 
+### `identity.DataProtectionKeys` (D-050)
+
+The ASP.NET Core Data Protection key ring, which encrypts the session cookie, through the first-party EF Core key store (`Id` int PK, `FriendlyName` nvarchar(max) NULL, `Xml` nvarchar(max) NULL, as the package defines them). Keys survive restarts and are shared by every app instance, and they are backed up with the database. They are not encrypted again at rest; that can be added in M5 hardening.
+
+---
+
 ## 3. Directory (`directory`)
 
 ### `directory.Organizations`

@@ -32,6 +32,12 @@ const TABLE: [ProblemCode, string, 'Retry' | 'Reload' | null, boolean][] = [
   ['validation', 'Some fields need attention. Fix them and try again.', null, false],
   ['antiforgery-failed', "Your request couldn't be verified. Try again.", 'Retry', false],
   ['unauthenticated', 'Your session expired. Sign in again to continue.', null, false],
+  [
+    'invalid-credentials',
+    "We couldn't sign you in with that email and password. Check them and try again.",
+    null,
+    false,
+  ],
   ['forbidden', "You don't have permission to do that.", null, false],
   ['not-found', "This ticket doesn't exist or you don't have access to it.", null, false],
   [

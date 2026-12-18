@@ -43,6 +43,15 @@ const MESSAGES: Record<ProblemCode | typeof NETWORK_ERROR, ProblemMessage> = {
     tone: 'warning',
     icon: 'warning',
   },
+  'invalid-credentials': {
+    // API_CONTRACTS §2: one answer for every sign-in failure (unknown email, wrong password,
+    // unverified, deactivated, locked out), so the message must not hint at which (SCREENS §3.1).
+    message: "We couldn't sign you in with that email and password. Check them and try again.",
+    action: null,
+    reference: false,
+    tone: 'error',
+    icon: 'error',
+  },
   forbidden: {
     message: "You don't have permission to do that.",
     action: null,

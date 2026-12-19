@@ -104,6 +104,10 @@ public static class ServiceDeskHttpExtensions
         app.UseRouting();
         app.UseWhen(IsApi, api => api.UseMiddleware<RequestBodyLimitMiddleware>());
 
+        // Module middleware that must see the request before authentication (B-012: a sign-in never continues the
+        // session its request arrived with).
+        app.UseServiceDeskModules();
+
         // Explicit, so authentication runs inside the exception handler and Problem Details (not at the top of the
         // pipeline, where WebApplication would otherwise add it), and before antiforgery: tokens are bound to the
         // user, who must be known first.

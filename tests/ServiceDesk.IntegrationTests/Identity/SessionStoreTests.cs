@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
@@ -360,6 +361,11 @@ internal static class IdentityInternals
         var sessions = scope.ServiceProvider.GetRequiredService(type);
         return await (Task<int>)type.GetMethod("EndAllAsync")!.Invoke(sessions, [new UserId(userId), keep, CancellationToken.None])!;
     }
+
+    /// <summary>The cookie's session store, through the framework's public interface.</summary>
+    public static ITicketStore TicketStore(IServiceProvider services) =>
+        (ITicketStore)services.GetRequiredService(
+            _identity.GetType("ServiceDesk.Identity.Infrastructure.Sessions.SessionTicketStore", throwOnError: true)!);
 
     public static async Task<int> RunSessionCleanupAsync(IServiceProvider services)
     {

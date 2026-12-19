@@ -30,6 +30,7 @@ internal static class AuthEndpoints
 
         auth.MapPost("/login", LoginAsync)
             .AllowAnonymous()
+            .WithMetadata(ReplacesSessionMetadata.Instance)
             .RequireRateLimiting(RateLimitPolicies.AuthLogin)
             .WithName("Login")
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -54,15 +55,26 @@ internal static class AuthEndpoints
         LoginRequest request,
         HttpContext http,
         LoginHandler login,
+        IPreviousSession previousSession,
         CurrentUserQuery currentUser,
         SignInManager<User> signInManager,
         IAntiforgeryTokenIssuer xsrf,
         TimeProvider time,
         CancellationToken cancellationToken)
     {
+        // A sign-in never continues the session the request arrived with, and ends it whatever the outcome (B-012).
+        var hadSession = await previousSession.EndAsync(http, cancellationToken);
+
         var user = await login.HandleAsync(new LoginCommand(request.Email, request.Password, http.Connection.RemoteIpAddress), cancellationToken);
         if (user is null)
         {
+            if (hadSession)
+            {
+                // Signed out now: clear the dead cookie, and give the SPA an anonymous XSRF token for its next try.
+                await http.SignOutAsync(IdentityConstants.ApplicationScheme);
+                xsrf.Reissue(http);
+            }
+
             return ApiProblem.Create(ProblemCodes.InvalidCredentials);
         }
 
@@ -76,7 +88,8 @@ internal static class AuthEndpoints
         await http.SignInAsync(IdentityConstants.ApplicationScheme, principal, properties);
 
         // SignInAsync leaves HttpContext.User as it was. The XSRF token is bound to the user, so the new principal
-        // must be in place before the token is reissued (API_CONTRACTS §1.2).
+        // must be in place before the token is reissued (API_CONTRACTS §1.2). Storing the session added its ID claim
+        // to this principal (D-052).
         http.User = principal;
         xsrf.Reissue(http);
 

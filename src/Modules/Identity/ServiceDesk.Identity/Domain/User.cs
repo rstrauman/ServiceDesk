@@ -47,12 +47,45 @@ internal sealed class User : IdentityUser<Guid>
 
     public DateTime? LastLoginAt { get; private set; }
 
-    /// <summary>Records a successful sign-in (DATABASE §2 <c>LastLoginAt</c>, UTC).</summary>
+    /// <summary>
+    /// Records a successful sign-in (DATABASE §2 <c>LastLoginAt</c>, UTC) and clears the failed-attempt count
+    /// (SECURITY §2.2).
+    /// </summary>
     public void RecordLogin(TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(time);
         LastLoginAt = time.GetUtcNow().UtcDateTime;
+        AccessFailedCount = 0;
+        RenewConcurrencyStamp();
     }
+
+    /// <summary>
+    /// Counts a failed sign-in (SECURITY §2.2) the way ASP.NET Core Identity's <c>UserManager.AccessFailedAsync</c>
+    /// does: the attempt that reaches <paramref name="maxFailedAttempts"/> locks the account until now plus
+    /// <paramref name="lockoutDuration"/> and starts the count again. A lockout only applies to an account with
+    /// <c>LockoutEnabled</c>. Changes the entity only; the caller saves it with the audit entry, in one round trip.
+    /// </summary>
+    public void RecordFailedLogin(int maxFailedAttempts, TimeSpan lockoutDuration, TimeProvider time)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(maxFailedAttempts, 1);
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(lockoutDuration, TimeSpan.Zero);
+        ArgumentNullException.ThrowIfNull(time);
+
+        AccessFailedCount++;
+        if (AccessFailedCount >= maxFailedAttempts)
+        {
+            LockoutEnd = time.GetUtcNow().Add(lockoutDuration);
+            AccessFailedCount = 0;
+        }
+
+        RenewConcurrencyStamp();
+    }
+
+    /// <summary>
+    /// A new concurrency stamp, as Identity's store sets on every update: a concurrent change to the same account then
+    /// fails to save (and is retried) instead of silently overwriting this one.
+    /// </summary>
+    private void RenewConcurrencyStamp() => ConcurrencyStamp = Guid.NewGuid().ToString();
 
     /// <summary>A staff account; its roles are assigned separately.</summary>
     public static User CreateStaff(string email, string displayName, TimeProvider time) =>

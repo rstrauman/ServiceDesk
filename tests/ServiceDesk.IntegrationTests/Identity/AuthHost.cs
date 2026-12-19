@@ -20,13 +20,14 @@ namespace ServiceDesk.IntegrationTests.Identity;
 /// <summary>
 /// The real Program (Development) over HTTPS on the Identity test database, with the real Data Protection key
 /// store (D-050), a fixed client IP and every log line captured. The login rate limit is raised unless a test sets
-/// it. Optional: a fake clock, and a counting password hasher.
+/// it. Optional: a fake clock, a counting password hasher, and a log of Identity's database commands.
 /// </summary>
 internal sealed class AuthHostFactory(
     IdentityDatabase database,
     Dictionary<string, string?>? settings = null,
     TimeProvider? time = null,
-    HasherCalls? hasherCalls = null)
+    HasherCalls? hasherCalls = null,
+    DbCommandLog? commands = null)
     : WebApplicationFactory<Program>
 {
     public static readonly IPAddress ClientIp = IPAddress.Parse("203.0.113.7");
@@ -66,6 +67,8 @@ internal sealed class AuthHostFactory(
             {
                 CountingPasswordHasher.Replace(services, hasherCalls);
             }
+
+            commands?.AddTo(services);
         });
     }
 

@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
@@ -53,7 +54,12 @@ public static class IdentityModule
         {
             services.AddHostedService(sp => sp.GetRequiredService<SessionCleanupJob>());
         }
-        services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = SessionPolicy.RevalidationInterval);
+        services.AddScoped<IPreviousSession, PreviousSession>();
+        services.Configure<SecurityStampValidatorOptions>(o =>
+        {
+            o.ValidationInterval = SessionPolicy.RevalidationInterval;
+            o.OnRefreshingPrincipal = SessionPrincipal.KeepSessionId;
+        });
 
         // D-050: the key ring that encrypts the session cookie (and antiforgery tokens) lives in identity.DataProtectionKeys.
         // The build-time OpenAPI export starts the app without a database, so it gets throwaway in-memory keys.
@@ -112,6 +118,17 @@ public static class IdentityModule
 
     private static bool IsDocumentGenerator() =>
         string.Equals(Assembly.GetEntryAssembly()?.GetName().Name, "GetDocument.Insider", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Identity's middleware, which the Host adds after routing and right before <c>UseAuthentication()</c>: a sign-in
+    /// request's session cookie is set aside, so the sign-in starts a new session (B-012, session fixation). Every
+    /// other request passes straight through.
+    /// </summary>
+    public static IApplicationBuilder UseIdentityModule(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.UseMiddleware<PreviousSessionMiddleware>();
+    }
 
     /// <param name="api">The <c>/api</c> route group created by the Host.</param>
     public static IEndpointRouteBuilder MapIdentityEndpoints(this IEndpointRouteBuilder api)

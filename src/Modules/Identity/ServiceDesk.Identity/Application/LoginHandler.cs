@@ -16,10 +16,24 @@ internal sealed record LoginCommand(string? Email, string? Password, IPAddress? 
 /// succeeded: unknown email, wrong password, unconfirmed email, deactivated account and lockout all return
 /// <see langword="null"/>, and each is audit-logged.
 /// <para>
-/// No enumeration by timing: every attempt with a usable password costs one password-hash verification, against
-/// the account's hash or, when there is none to check (unknown email, locked out, no password set), against a dummy
-/// hash. A password that is empty or over <see cref="CredentialPolicy.PasswordMaxLength"/> characters is a failed
-/// attempt like any other, but is never hashed, so a huge password can't buy expensive hashing.
+/// No enumeration by timing:
+/// <list type="bullet">
+/// <item>Every attempt with a usable password costs one password-hash verification, against the account's hash or,
+/// when there is none to check (unknown email, locked out, no password set), against a dummy hash. A password that is
+/// empty or over <see cref="CredentialPolicy.PasswordMaxLength"/> characters is a failed attempt like any other, but
+/// is never hashed, so a huge password can't buy expensive hashing.</item>
+/// <item>Every failure costs the same database work: the user lookup, then one save. A wrong password's failed-attempt
+/// count is changed on the entity (<see cref="User.RecordFailedLogin"/>) and saved with the audit entry, not through
+/// <c>UserManager.AccessFailedAsync</c>, which would save on its own and run the user validators' lookups first.</item>
+/// </list>
+/// </para>
+/// <para>
+/// Known limit (check, then act): the lockout is read before the password is checked, and counted when the attempt
+/// is saved. Attempts on one account that run at the same moment all pass the check, so a burst can try a few
+/// passwords past the fifth failure before the lockout is saved. Each one is still counted (a concurrency conflict is
+/// retried on fresh values) and the account still locks. A locking read on every attempt would serialize sign-ins and
+/// cost a round trip that only an existing account pays; the per-client <c>auth-login</c> rate limit (SECURITY §5)
+/// bounds the burst instead.
 /// </para>
 /// </summary>
 internal sealed class LoginHandler(
@@ -30,7 +44,7 @@ internal sealed class LoginHandler(
     IIdentityUnitOfWork unitOfWork,
     TimeProvider time)
 {
-    /// <summary>Retries when a concurrent attempt changed the same account first.</summary>
+    /// <summary>Saves tried before the last one, which fails loudly, when concurrent attempts change the same account.</summary>
     private const int _maxConcurrencyAttempts = 3;
 
     /// <returns>The signed-in user, or <see langword="null"/> for any failure.</returns>
@@ -62,7 +76,20 @@ internal sealed class LoginHandler(
 
         if (!passwordIsUsable || !await CheckPasswordAsync(user, password))
         {
-            await RecordFailureAsync(user, ip, cancellationToken);
+            // Counted (5 → 15-minute lockout) and audited, with the lockout if this attempt caused it. On a
+            // concurrency conflict it is counted again on top of the other attempt, so parallel guesses can't skip
+            // the lockout, and a race never turns into a different response.
+            await SaveWithRetryAsync(
+                async () =>
+                {
+                    user.RecordFailedLogin(users.Options.Lockout.MaxFailedAccessAttempts, users.Options.Lockout.DefaultLockoutTimeSpan, time);
+                    audit.LoginFailed(Id(user), ip);
+                    if (await users.IsLockedOutAsync(user))
+                    {
+                        audit.LockedOut(Id(user), ip);
+                    }
+                },
+                cancellationToken);
             return null;
         }
 
@@ -75,15 +102,14 @@ internal sealed class LoginHandler(
             return null;
         }
 
-        user.RecordLogin(time);
-        audit.LoginSucceeded(Id(user), ip);
-        if (!(await users.ResetAccessFailedCountAsync(user)).Succeeded)
-        {
-            await unitOfWork.ReloadAsync(user, cancellationToken);
-            user.RecordLogin(time);
-        }
-
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        await SaveWithRetryAsync(
+            () =>
+            {
+                user.RecordLogin(time);
+                audit.LoginSucceeded(Id(user), ip);
+                return Task.CompletedTask;
+            },
+            cancellationToken);
         return user;
     }
 
@@ -109,26 +135,22 @@ internal sealed class LoginHandler(
         }
     }
 
-    /// <summary>Counts the failure (5 → 15-minute lockout) and audits it, and the lockout if this attempt caused it.</summary>
-    private async Task RecordFailureAsync(User user, IPAddress? ip, CancellationToken cancellationToken)
+    /// <summary>
+    /// Applies the change and saves it in one round trip. When another attempt saved the same account first, the
+    /// change is applied again on the fresh values; the last try throws rather than lose it.
+    /// </summary>
+    private async Task SaveWithRetryAsync(Func<Task> apply, CancellationToken cancellationToken)
     {
-        for (var attempt = 1; !(await users.AccessFailedAsync(user)).Succeeded; attempt++)
+        for (var attempt = 1; attempt < _maxConcurrencyAttempts; attempt++)
         {
-            // Another attempt on the same account saved first (concurrency stamp). Read it again and count this one
-            // on top, so parallel guesses can't skip the lockout, and a race never turns into a different response.
-            await unitOfWork.ReloadAsync(user, cancellationToken);
-            if (attempt == _maxConcurrencyAttempts)
+            await apply();
+            if (await unitOfWork.TrySaveChangesAsync(cancellationToken))
             {
-                break;
+                return;
             }
         }
 
-        audit.LoginFailed(Id(user), ip);
-        if (await users.IsLockedOutAsync(user))
-        {
-            audit.LockedOut(Id(user), ip);
-        }
-
+        await apply();
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

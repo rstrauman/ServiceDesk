@@ -30,6 +30,12 @@ internal static class SessionPolicy
     /// <summary>"Remember me": a persistent cookie for 14 days, also sliding.</summary>
     public static readonly TimeSpan RememberMeLifetime = TimeSpan.FromDays(14);
 
+    /// <summary>
+    /// D-053: however actively it is used, a session ends this long after sign-in (its <c>CreatedAt</c>). Renewals
+    /// never move its expiry, or a persistent cookie's, past that point; the user signs in again.
+    /// </summary>
+    public static readonly TimeSpan AbsoluteLifetime = TimeSpan.FromDays(30);
+
     /// <summary>The security stamp, and the account's active state, are checked again at least this often.</summary>
     public static readonly TimeSpan RevalidationInterval = TimeSpan.FromMinutes(5);
 

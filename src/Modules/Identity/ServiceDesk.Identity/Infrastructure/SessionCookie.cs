@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using ServiceDesk.Identity.Application;
+using ServiceDesk.Identity.Infrastructure.Sessions;
 using ServiceDesk.SharedKernel.Http;
 
 namespace ServiceDesk.Identity.Infrastructure;
@@ -26,6 +27,7 @@ internal static class SessionCookie
 
         options.ExpireTimeSpan = SessionPolicy.IdleTimeout;
         options.SlidingExpiration = true;
+        options.CookieManager = new SessionLifetimeCookieManager(new ChunkingCookieManager());
 
         options.Events.OnRedirectToLogin = context => ApiProblem.Create(ProblemCodes.Unauthenticated).ExecuteAsync(context.HttpContext);
         options.Events.OnRedirectToAccessDenied = context => ApiProblem.Create(ProblemCodes.Forbidden).ExecuteAsync(context.HttpContext);

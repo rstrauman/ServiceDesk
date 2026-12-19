@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -8,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ServiceDesk.Identity.Application;
 using ServiceDesk.Identity.Domain;
+using ServiceDesk.Identity.Infrastructure.Sessions;
 
 namespace ServiceDesk.Identity.Tests.Application;
 
@@ -41,12 +43,32 @@ public sealed class SessionPolicyTests : IDisposable
     }
 
     [Fact]
-    public void D015_the_security_stamp_is_revalidated_at_least_every_5_minutes()
+    public void D015_the_security_stamp_is_revalidated_at_least_every_5_minutes_keeping_the_session_id()
     {
-        var interval = _services.GetRequiredService<IOptions<SecurityStampValidatorOptions>>().Value.ValidationInterval;
+        var options = _services.GetRequiredService<IOptions<SecurityStampValidatorOptions>>().Value;
 
-        Assert.InRange(interval, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(5));
+        Assert.InRange(options.ValidationInterval, TimeSpan.FromSeconds(1), TimeSpan.FromMinutes(5));
         Assert.NotNull(Cookie.Events.OnValidatePrincipal);
+        Assert.NotNull(options.OnRefreshingPrincipal);
+    }
+
+    [Fact]
+    public async Task B012_a_refreshed_principal_keeps_the_session_id_claim()
+    {
+        var options = _services.GetRequiredService<IOptions<SecurityStampValidatorOptions>>().Value;
+        var current = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "u"), new Claim(SessionPolicy.SessionIdClaimType, "ab12")], "Identity.Application"));
+        var refreshed = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "u")], "Identity.Application"));
+
+        await options.OnRefreshingPrincipal!(new SecurityStampRefreshingPrincipalContext { CurrentPrincipal = current, NewPrincipal = refreshed });
+
+        Assert.Equal("ab12", Assert.Single(refreshed.FindAll(SessionPolicy.SessionIdClaimType)).Value);
+    }
+
+    [Fact]
+    public void D053_a_session_ends_30_days_after_sign_in_and_its_cookie_never_outlives_it()
+    {
+        Assert.Equal(TimeSpan.FromDays(30), SessionPolicy.AbsoluteLifetime);
+        Assert.IsType<SessionLifetimeCookieManager>(Cookie.CookieManager);
     }
 
     [Fact]

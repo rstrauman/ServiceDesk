@@ -34,6 +34,7 @@ Authorization rules live in `docs/product/ROLES_PERMISSIONS.md`; this document c
 | Password length | 12 – 128 characters; no composition rules (NIST SP 800-63B) |
 | Lockout | 5 failed attempts → 15-minute lockout |
 | Password reset token | Single-use, 1-hour expiry |
+| Email verification link | 24-hour expiry (D-054); an expired link can be resent |
 | Session | 8-hour sliding expiration |
 | "Remember me" | 14-day persistent cookie |
 | Absolute session lifetime | 30 days after sign-in, however active; then the user signs in again (D-053) |

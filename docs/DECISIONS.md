@@ -58,6 +58,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-051 | Staff with no role sign in to a "No access yet" page (P-8) | Approved | 2026-12-18 |
 | D-052 | Server-side sessions (`identity.Sessions`); sign-out is audited | Approved | 2026-12-18 |
 | D-053 | Absolute session lifetime of 30 days | Approved | 2026-12-19 |
+| D-054 | Verification links last 24 hours; re-registering an unverified email resends verification | Approved | 2026-12-19 |
 
 ---
 
@@ -664,4 +665,19 @@ Also clarified in DATABASE §6: `Attempts` counts every attempt, the successful 
   - 14 days, which would make "Remember me" users sign in twice a month;
   - no maximum, which doesn't meet ASVS L1.
 - Amends SECURITY §2.2.
+
+## D-054 — Email verification details
+
+**Status:** Approved (2026-12-19) by the Product Owner, at the refinement of #14.
+
+1. **Verification links last 24 hours.**
+   - *Problem:* no spec said how long a verification link stays valid. Reset links last 1 hour and invitations 7 days.
+   - *Decision:* 24 hours. An expired link shows P-4's "link invalid" state with a way to resend.
+   - *Alternative rejected:* 7 days, which leaves a forwarded or leaked email usable for a week.
+   - Amends SECURITY §2.2.
+2. **Re-registering an unverified email sends a fresh verification link.**
+   - *Problem:* WORKFLOWS §5 sent `AccountAlreadyExists` for any existing email. An unverified account can't sign in, so that email doesn't help the user.
+   - *Decision:* if the existing account is unverified, send a new `VerifyEmail` link and leave the password unchanged. A verified account still gets `AccountAlreadyExists`. The response is the same `202` in every case, so it stays enumeration-safe.
+   - *Alternative rejected:* following the spec literally, which would force the user to find "resend verification".
+   - Amends WORKFLOWS §5.
 

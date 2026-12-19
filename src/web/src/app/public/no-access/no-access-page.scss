@@ -1,0 +1,27 @@
+@use '../public-page';
+
+@include public-page.heading;
+
+.messages {
+  &:focus {
+    outline: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--sd-sys-focus-ring);
+    outline-offset: 2px;
+  }
+
+  sd-problem-banner {
+    margin-block-end: var(--sd-sys-space-4);
+  }
+}
+
+.sign-out {
+  width: 100%;
+  min-height: var(--sd-sys-target-touch);
+
+  &.busy {
+    @include public-page.busy-button;
+  }
+}

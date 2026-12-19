@@ -33,6 +33,8 @@ internal sealed class ThrowingRouteConstraint : IRouteConstraint
 
 internal sealed record Sample(string? Name, SampleStatus Status, DateTimeOffset At);
 
+internal sealed record Count(int Value);
+
 /// <summary>
 /// A test-only host with the same cross-cutting HTTP pipeline as Program (AddServiceDeskHttp /
 /// UseServiceDeskHttp) plus endpoints that exist only here: one that throws, one per problem kind.
@@ -132,6 +134,7 @@ internal sealed class TestApiHost : IAsyncDisposable
         });
         api.MapGet("/sample", () => TypedResults.Ok(new Sample(null, SampleStatus.InProgress, SampleTime)));
         api.MapPost("/sample", (Sample sample) => TypedResults.Ok(sample));
+        api.MapPost("/count", (Count count) => TypedResults.Ok(count));
         api.MapGet("/invalid-transition", () => ApiProblem.Create(ProblemCodes.InvalidTransition, "A ticket needs an assignee first."));
         api.MapGet("/validation", () => ApiProblem.Validation(new Dictionary<string, string[]>
         {

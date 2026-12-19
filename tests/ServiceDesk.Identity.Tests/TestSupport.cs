@@ -7,8 +7,10 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
+using ServiceDesk.Directory.Contracts;
 using ServiceDesk.Identity.Domain;
 using ServiceDesk.Identity.Infrastructure;
+using ServiceDesk.SharedKernel.Ids;
 using ServiceDesk.SharedKernel.Persistence;
 
 namespace ServiceDesk.Identity.Tests;
@@ -57,6 +59,7 @@ internal static class IdentityServices
         services.AddSingleton(configuration); // Every host registers its configuration; the first-admin seeder reads it.
         services.AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = environment });
         services.AddSingleton<IModuleDatabaseProvider, OfflineDatabaseProvider>();
+        services.AddScoped<IDirectoryQueries, NoDirectory>(); // The Directory module's contract, as the Host registers it.
         services.AddIdentityModule(configuration);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
@@ -72,6 +75,19 @@ internal static class IdentityServices
 
         return errors.Count == 0 ? IdentityResult.Success : IdentityResult.Failed([.. errors]);
     }
+}
+
+/// <summary>A Directory with no teams or organizations.</summary>
+internal sealed class NoDirectory : IDirectoryQueries
+{
+    public Task<IReadOnlyDictionary<UserId, UserTeams>> GetTeamsOfUsersAsync(IReadOnlyCollection<UserId> userIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<UserId, UserTeams>>(userIds.Distinct().ToDictionary(id => id, _ => UserTeams.None));
+
+    public Task<IReadOnlyDictionary<TeamId, TeamSummary>> GetTeamsAsync(IReadOnlyCollection<TeamId> teamIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<TeamId, TeamSummary>>(new Dictionary<TeamId, TeamSummary>());
+
+    public Task<IReadOnlyDictionary<OrganizationId, OrganizationSummary>> GetOrganizationsAsync(IReadOnlyCollection<OrganizationId> organizationIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<OrganizationId, OrganizationSummary>>(new Dictionary<OrganizationId, OrganizationSummary>());
 }
 
 /// <summary>

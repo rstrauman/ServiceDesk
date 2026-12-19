@@ -23,6 +23,25 @@ namespace ServiceDesk.Identity.Infrastructure.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FriendlyName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Xml")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DataProtectionKeys", "identity");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
                 {
                     b.Property<Guid>("Id")
@@ -198,7 +217,7 @@ namespace ServiceDesk.Identity.Infrastructure.Migrations
 
                     b.ToTable("AuthAuditLog", "identity", t =>
                         {
-                            t.HasCheckConstraint("CK_AuthAuditLog_EventType", "[EventType] IN ('LoginSucceeded', 'LoginFailed', 'LockedOut', 'PasswordResetRequested', 'PasswordResetCompleted', 'InvitationSent', 'InvitationAccepted', 'RoleChanged', 'UserDeactivated', 'UserReactivated')");
+                            t.HasCheckConstraint("CK_AuthAuditLog_EventType", "[EventType] IN ('LoginSucceeded', 'LoginFailed', 'LockedOut', 'Logout', 'PasswordResetRequested', 'PasswordResetCompleted', 'InvitationSent', 'InvitationAccepted', 'RoleChanged', 'UserDeactivated', 'UserReactivated')");
                         });
                 });
 
@@ -365,6 +384,38 @@ namespace ServiceDesk.Identity.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ServiceDesk.Identity.Domain.UserSession", b =>
+                {
+                    b.Property<byte[]>("Id")
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<DateTime>("LastSeenAt")
+                        .HasColumnType("datetime2(3)");
+
+                    b.Property<byte[]>("Ticket")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Sessions", "identity");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -434,6 +485,15 @@ namespace ServiceDesk.Identity.Infrastructure.Migrations
                     b.HasOne("ServiceDesk.Identity.Domain.User", null)
                         .WithMany()
                         .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ServiceDesk.Identity.Domain.UserSession", b =>
+                {
+                    b.HasOne("ServiceDesk.Identity.Domain.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
                 });

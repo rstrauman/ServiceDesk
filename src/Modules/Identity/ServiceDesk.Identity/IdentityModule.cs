@@ -1,4 +1,6 @@
 using System.Reflection;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
@@ -8,9 +10,11 @@ using Microsoft.Extensions.Hosting;
 using ServiceDesk.Identity.Application;
 using ServiceDesk.Identity.Contracts;
 using ServiceDesk.Identity.Domain;
+using ServiceDesk.Identity.Endpoints;
 using ServiceDesk.Identity.Infrastructure;
 using ServiceDesk.Identity.Infrastructure.Secrets;
 using ServiceDesk.Identity.Infrastructure.Seeding;
+using ServiceDesk.Identity.Infrastructure.Sessions;
 using ServiceDesk.SharedKernel.Persistence;
 using ServiceDesk.SharedKernel.Seeding;
 
@@ -27,12 +31,47 @@ public static class IdentityModule
         services.TryAddSingleton(TimeProvider.System);
         services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.SchemaName);
 
-        // ASP.NET Core Identity's user and role managers on the module's context, with the SECURITY §2.2 policy.
-        // Sign-in, cookies and token providers come with the stories that use them (B-012, B-014, B-015).
+        // ASP.NET Core Identity's user, role and sign-in managers on the module's context, with the SECURITY §2.2
+        // policy. Token providers come with the stories that use them (B-014, B-015). No passkeys: schema v1.
         services.AddIdentityCore<User>(CredentialPolicy.Configure)
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<IdentityDbContext>()
+            .AddSignInManager<ServiceDeskSignInManager>()
             .AddPasswordValidator<MaximumLengthPasswordValidator>();
+
+        // The cookie session (SECURITY §1, §2.2). The Host calls UseAuthentication() at its slot in the pipeline.
+        services.AddAuthentication(IdentityConstants.ApplicationScheme)
+            .AddIdentityCookies(cookies => cookies.ApplicationCookie!
+                .Configure(SessionCookie.Configure)
+                .Configure<SessionTicketStore>((o, store) => o.SessionStore = store));
+
+        // D-052: sessions live in identity.Sessions; the cookie carries only a random key.
+        services.AddSingleton<SessionTicketStore>();
+        services.AddScoped<IUserSessions, UserSessions>();
+        services.AddOptions<IdentityJobOptions>().BindConfiguration(IdentityJobOptions.SectionName);
+        services.AddSingleton<SessionCleanupJob>();
+        if (!IsDocumentGenerator())
+        {
+            services.AddHostedService(sp => sp.GetRequiredService<SessionCleanupJob>());
+        }
+        services.AddScoped<IPreviousSession, PreviousSession>();
+        services.Configure<SecurityStampValidatorOptions>(o =>
+        {
+            o.ValidationInterval = SessionPolicy.RevalidationInterval;
+            o.OnRefreshingPrincipal = SessionPrincipal.KeepSessionId;
+        });
+
+        // D-050: the key ring that encrypts the session cookie (and antiforgery tokens) lives in identity.DataProtectionKeys.
+        // The build-time OpenAPI export starts the app without a database, so it gets throwaway in-memory keys.
+        var dataProtection = services.AddDataProtection().SetApplicationName(SessionPolicy.DataProtectionApplicationName);
+        if (IsDocumentGenerator())
+        {
+            dataProtection.UseEphemeralDataProtectionProvider();
+        }
+        else
+        {
+            dataProtection.PersistKeysToDbContext<IdentityDbContext>();
+        }
 
         // D-049: checked right after Build() by ValidateIdentityModule, so a bad key stops startup before any request.
         services.TryAddSingleton(sp => AuditEmailHashKeySettings.Resolve(
@@ -42,6 +81,11 @@ public static class IdentityModule
 
         services.AddScoped<IIdentityQueries, IdentityQueries>();
         services.AddScoped<IAuthAuditWriter, AuthAuditWriter>();
+        services.AddScoped<IIdentityUnitOfWork, IdentityUnitOfWork>();
+        services.AddSingleton<DummyPasswordHash>();
+        services.AddScoped<LoginHandler>();
+        services.AddScoped<LogoutHandler>();
+        services.AddScoped<CurrentUserQuery>();
 
         services.AddReferenceSeeder<RolesSeeder>();
         services.AddReferenceSeeder<FirstAdminSeeder>();
@@ -62,7 +106,7 @@ public static class IdentityModule
         where THost : IHost
     {
         ArgumentNullException.ThrowIfNull(app);
-        if (string.Equals(Assembly.GetEntryAssembly()?.GetName().Name, "GetDocument.Insider", StringComparison.Ordinal))
+        if (IsDocumentGenerator())
         {
             return app;
         }
@@ -72,10 +116,24 @@ public static class IdentityModule
         return app;
     }
 
+    private static bool IsDocumentGenerator() =>
+        string.Equals(Assembly.GetEntryAssembly()?.GetName().Name, "GetDocument.Insider", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Identity's middleware, which the Host adds after routing and right before <c>UseAuthentication()</c>: a sign-in
+    /// request's session cookie is set aside, so the sign-in starts a new session (B-012, session fixation). Every
+    /// other request passes straight through.
+    /// </summary>
+    public static IApplicationBuilder UseIdentityModule(this IApplicationBuilder app)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.UseMiddleware<PreviousSessionMiddleware>();
+    }
+
     /// <param name="api">The <c>/api</c> route group created by the Host.</param>
     public static IEndpointRouteBuilder MapIdentityEndpoints(this IEndpointRouteBuilder api)
     {
         ArgumentNullException.ThrowIfNull(api);
-        return api;
+        return api.MapAuthEndpoints();
     }
 }

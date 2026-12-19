@@ -66,7 +66,7 @@ public sealed class SpaHostingTests(SpaHostingTests.SpaFactory factory) : IClass
         protected override void ConfigureWebHost(IWebHostBuilder builder) =>
             builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot)
                 .UseSetting("Email:Smtp:Host", ProductionHostFactory.SmtpHost).UseSetting("Email:Smtp:From", ProductionHostFactory.SmtpFrom)
-                .UseTestSecrets();
+                .UseTestSecrets().UseInMemoryDataProtectionKeys();
 
         protected override void Dispose(bool disposing)
         {

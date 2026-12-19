@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ServiceDesk.Identity.Domain;
@@ -14,8 +15,13 @@ namespace ServiceDesk.Identity.Infrastructure;
 /// entity types; <see cref="Configurations.IdentityStoreConfiguration"/> maps them the way Identity's own context
 /// does, under the DATABASE §2 table names.
 /// </para>
+/// <para>
+/// It also holds the server-side sessions (<c>identity.Sessions</c>, D-052) and the Data Protection key ring (<c>identity.DataProtectionKeys</c>, D-050), which encrypts the
+/// session cookie, so sessions survive restarts and are shared by every instance.
+/// </para>
 /// </summary>
-internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> options) : ModuleDbContext(options, SchemaName)
+internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> options)
+    : ModuleDbContext(options, SchemaName), IDataProtectionKeyContext
 {
     public const string SchemaName = "identity";
 
@@ -28,6 +34,10 @@ internal sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> opti
     public DbSet<Invitation> Invitations => Set<Invitation>();
 
     public DbSet<AuthAuditEntry> AuthAuditLog => Set<AuthAuditEntry>();
+
+    public DbSet<UserSession> Sessions => Set<UserSession>();
+
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void ConfigureModel(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(IdentityDbContext).Assembly);

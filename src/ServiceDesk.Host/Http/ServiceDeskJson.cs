@@ -4,7 +4,10 @@ using System.Text.Json.Serialization;
 
 namespace ServiceDesk.Host.Http;
 
-/// <summary>API JSON conventions (API_CONTRACTS §1.1): camelCase, enums as camelCase strings, nulls written, UTC timestamps.</summary>
+/// <summary>
+/// API JSON conventions (API_CONTRACTS §1.1): camelCase, enums as camelCase strings, nulls written, UTC timestamps,
+/// numbers only as JSON numbers.
+/// </summary>
 public static class ServiceDeskJson
 {
     /// <summary>ISO 8601 UTC with exactly millisecond precision, e.g. <c>2026-12-13T09:15:00.000Z</c>.</summary>
@@ -15,6 +18,9 @@ public static class ServiceDeskJson
         ArgumentNullException.ThrowIfNull(options);
         options.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
         options.DefaultIgnoreCondition = JsonIgnoreCondition.Never;
+
+        // Numbers are JSON numbers: "5" is not accepted for an int, and OpenAPI types ints as integer only.
+        options.NumberHandling = JsonNumberHandling.Strict;
         options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         options.Converters.Add(new UtcDateTimeOffsetConverter());
         options.Converters.Add(new UtcDateTimeConverter());

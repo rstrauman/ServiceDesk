@@ -12,7 +12,8 @@ public sealed class IdentityDatabase : SqlServerTestDatabase
         int? organizationId = null,
         string displayName = "Test User",
         bool isActive = true,
-        string? passwordHash = null)
+        string? passwordHash = null,
+        bool emailConfirmed = true)
     {
         var id = Guid.NewGuid();
         await using var connection = await OpenAsync();
@@ -22,7 +23,7 @@ public sealed class IdentityDatabase : SqlServerTestDatabase
             INSERT INTO [identity].Users (Id, UserName, NormalizedUserName, Email, NormalizedEmail, EmailConfirmed, PasswordHash,
                 SecurityStamp, ConcurrencyStamp, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount,
                 DisplayName, Kind, OrganizationId, IsActive, CreatedAt)
-            VALUES (@id, @email, UPPER(@email), @email, UPPER(@email), 1, @hash, NEWID(), NEWID(), 0, 0, 1, 0,
+            VALUES (@id, @email, UPPER(@email), @email, UPPER(@email), @confirmed, @hash, NEWID(), NEWID(), 0, 0, 1, 0,
                 @name, @kind, @org, @active, SYSUTCDATETIME())
             """,
             ("@id", id),
@@ -31,7 +32,8 @@ public sealed class IdentityDatabase : SqlServerTestDatabase
             ("@name", displayName),
             ("@kind", kind),
             ("@org", (object?)organizationId ?? DBNull.Value),
-            ("@active", isActive));
+            ("@active", isActive),
+            ("@confirmed", emailConfirmed));
         return id;
     }
 

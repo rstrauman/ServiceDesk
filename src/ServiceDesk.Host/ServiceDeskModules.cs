@@ -22,6 +22,12 @@ public static class ServiceDeskModules
             .AddConfigurationModule(configuration)
             .AddNotificationsModule(configuration);
 
+    /// <summary>
+    /// The modules' middleware, which runs after routing and before authentication (<c>UseServiceDeskHttp</c> calls
+    /// it): Identity sets a sign-in request's session cookie aside (B-012).
+    /// </summary>
+    public static IApplicationBuilder UseServiceDeskModules(this IApplicationBuilder app) => app.UseIdentityModule();
+
     /// <param name="api">The <c>/api</c> route group.</param>
     public static IEndpointRouteBuilder MapServiceDeskModules(this IEndpointRouteBuilder api)
     {

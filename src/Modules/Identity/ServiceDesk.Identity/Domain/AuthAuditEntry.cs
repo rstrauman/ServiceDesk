@@ -14,6 +14,7 @@ internal enum AuthAuditEventType
     LoginSucceeded,
     LoginFailed,
     LockedOut,
+    Logout,
     PasswordResetRequested,
     PasswordResetCompleted,
     InvitationSent,

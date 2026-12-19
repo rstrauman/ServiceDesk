@@ -2,5 +2,11 @@
   <ItemGroup>
     <!-- ASP.NET Core Identity's EF Core user and role stores (SECURITY §1, D-019). -->
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <!-- The Data Protection key ring in identity.DataProtectionKeys (D-050). -->
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- /api/auth/me lists the user's teams through Directory's Contracts only (D-021). -->
+    <ProjectReference Include="../../Directory/ServiceDesk.Directory/ServiceDesk.Directory.csproj" />
   </ItemGroup>
 </Project>

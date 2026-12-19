@@ -30,10 +30,21 @@ internal static class Modules
 
     /// <summary>
     /// A namespace-less type the compiler emits into every assembly that needs it (e.g. <c>&lt;&gt;z__ReadOnlyList`1</c>
-    /// for collection expressions). The same name in two modules is not a dependency between them.
+    /// for collection expressions), or a type nested in one (its <c>Enumerator</c>). The same name in two modules is not
+    /// a dependency between them.
     /// </summary>
-    public static bool IsSharedCompilerGenerated(Type type) =>
-        type.Namespace is null && type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false);
+    public static bool IsSharedCompilerGenerated(Type type)
+    {
+        for (var t = type; t is not null; t = t.DeclaringType)
+        {
+            if (t.Namespace is null && t.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     public static bool IsInNamespace(Type type, string ns) =>
         type.Namespace == ns || (type.Namespace?.StartsWith(ns + ".", StringComparison.Ordinal) ?? false);

@@ -59,7 +59,9 @@ public static class ServiceDeskHttpExtensions
         services.AddSingleton<IAntiforgeryTokenIssuer, AntiforgeryTokenIssuer>();
         ServiceDeskRateLimiting.Add(services);
 
-        // Authorization runs in the pipeline now; policies go per endpoint group (API_CONTRACTS §1.2), never as a fallback policy.
+        // Authentication services for UseAuthentication(); the Identity module adds the session cookie scheme (B-012).
+        // Authorization policies go per endpoint group (API_CONTRACTS §1.2), never as a fallback policy.
+        services.AddAuthentication();
         services.AddAuthorization();
 
         services.TryAddSingleton(TimeProvider.System);
@@ -102,7 +104,14 @@ public static class ServiceDeskHttpExtensions
         app.UseRouting();
         app.UseWhen(IsApi, api => api.UseMiddleware<RequestBodyLimitMiddleware>());
 
-        // B-012: UseAuthentication() goes here. Antiforgery tokens are bound to the user, who must be known first.
+        // Module middleware that must see the request before authentication (B-012: a sign-in never continues the
+        // session its request arrived with).
+        app.UseServiceDeskModules();
+
+        // Explicit, so authentication runs inside the exception handler and Problem Details (not at the top of the
+        // pipeline, where WebApplication would otherwise add it), and before antiforgery: tokens are bound to the
+        // user, who must be known first.
+        app.UseAuthentication();
         app.UseWhen(IsApi, api => api.UseMiddleware<AntiforgeryMiddleware>());
 
         // Form-bound minimal API endpoints (IFormFile) carry antiforgery metadata and fail without the framework
@@ -110,7 +119,7 @@ public static class ServiceDeskHttpExtensions
         app.UseAntiforgery();
         app.UseRateLimiter();
 
-        // B-012 attaches role policies per endpoint group. No fallback policy: the SPA shell and health stay anonymous.
+        // Policies are attached per endpoint group. No fallback policy: the SPA shell and health stay anonymous.
         app.UseAuthorization();
 
         // Probes never sign in. /health is outside the rate limiter; /health/ready is cached instead.

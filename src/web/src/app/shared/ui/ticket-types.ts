@@ -24,11 +24,12 @@ export interface PriorityRef {
   readonly isUrgent: boolean;
 }
 
-/** Stable error codes the SPA switches on (API_CONTRACTS §1.3). */
+/** Stable error codes the SPA switches on (API_CONTRACTS §1.3, and §2 for sign-in). */
 export type ProblemCode =
   | 'validation'
   | 'antiforgery-failed'
   | 'unauthenticated'
+  | 'invalid-credentials'
   | 'forbidden'
   | 'not-found'
   | 'method-not-allowed'

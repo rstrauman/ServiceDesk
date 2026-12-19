@@ -16,6 +16,7 @@ namespace ServiceDesk.IntegrationTests.Http;
 /// web root holding a built-SPA stand-in: <c>index.html</c> and a hashed <c>main-*.js</c>, and a separate temporary
 /// file-storage root (<c>FileStorage:RootPath</c> is required outside Development), and an SMTP host and sender
 /// (<c>Email:Smtp:Host</c> and <c>From</c> are required outside Development, D-048; nothing is sent, the jobs are off).
+/// It has no database, so its Data Protection keys are kept in memory (<see cref="TestDataProtection"/>).
 /// </summary>
 public sealed class ProductionHostFactory : WebApplicationFactory<Program>
 {
@@ -53,7 +54,7 @@ public sealed class ProductionHostFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder.UseEnvironment("Production").UseWebRoot(_webRoot).UseSetting("FileStorage:RootPath", _fileRoot)
             .UseSetting("Email:Smtp:Host", SmtpHost).UseSetting("Email:Smtp:From", SmtpFrom)
-            .UseTestSecrets();
+            .UseTestSecrets().UseInMemoryDataProtectionKeys();
 
     protected override void Dispose(bool disposing)
     {

@@ -20,7 +20,7 @@ public sealed class IdentityModelTests
     {
         Assert.All(_model.GetEntityTypes(), e => Assert.Equal("identity", e.GetSchema()));
         Assert.Equal(
-            ["AuthAuditLog", "Invitations", "RoleClaims", "Roles", "UserClaims", "UserLogins", "UserRoles", "UserTokens", "Users"],
+            ["AuthAuditLog", "DataProtectionKeys", "Invitations", "RoleClaims", "Roles", "Sessions", "UserClaims", "UserLogins", "UserRoles", "UserTokens", "Users"],
             _model.GetEntityTypes().Select(e => e.GetTableName()!).Order(StringComparer.Ordinal));
     }
 
@@ -43,7 +43,7 @@ public sealed class IdentityModelTests
     {
         var dates = _model.GetEntityTypes().SelectMany(e => e.GetProperties()).Where(p => p.ClrType == typeof(DateTime) || p.ClrType == typeof(DateTime?)).ToList();
 
-        Assert.Equal(8, dates.Count); // Users 3, Invitations 4, AuthAuditLog 1.
+        Assert.Equal(11, dates.Count); // Users 3, Invitations 4, AuthAuditLog 1, Sessions 3.
         Assert.All(dates, p => Assert.Equal("datetime2(3)", p.GetColumnType()));
         Assert.All(dates, p => Assert.IsType<UtcDateTimeConverter>(p.GetValueConverter()));
     }

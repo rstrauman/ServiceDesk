@@ -1,72 +1,83 @@
 # Project Status
 
-**Last updated:** 2026-12-16
-**Phase:** 4 — Development (authorized 2026-12-14, D-041). **Sprint 1 (M1 Foundation) complete.** Sprint 2 (M2 Accounts & configuration) is next.
-**Sprint:** 1 closed 2026-12-16
+**Last updated:** 2026-12-19
+**Phase:** 4 — Development (authorized 2026-12-14, D-041). Sprint 1 (M1 Foundation) complete. **Sprint 2 (M2 Accounts & configuration) in progress.**
+**Sprint:** 2 started 2026-12-17
 
-## Sprint 1 — M1 Foundation (2026-12-14 – 2026-12-16) ✅
+## Sprint 2 — M2 Accounts & configuration (from 2026-12-17)
 
-**All 10 stories merged.** Board: https://github.com/users/rstrauman/projects/1
+Board: https://github.com/users/rstrauman/projects/1
 
-| Story | PR | Review |
-|---|---|---|
-| B-001 Backend scaffold | #66 | Tech Lead |
-| B-002 Angular workspace | #67 | Tech Lead |
-| B-003 CI (4 required checks) | #74 | Tech Lead |
-| B-004 Cross-cutting HTTP | #71 | security ×2 |
-| B-005 Security headers, cookies, antiforgery, rate limits | #78 | security |
-| B-006 Integration-event outbox | #73 | Tech Lead |
-| B-007 File storage, N-8 validation, safe downloads | #83 | security |
-| B-008 Design tokens, theme, shells | #79 | a11y |
-| B-009 Shared UI batch 1 | #84 | a11y |
-| B-010 Reference-seeding framework (split, D-046) | #82 | Tech Lead |
+| Story | PR | Review | Status |
+|---|---|---|---|
+| B-017 Directory schema + shared module-persistence plumbing | #87 | Tech Lead | ✅ Merged |
+| B-013 Email queue, SMTP sender, retention, auth-email contract | #90 | security | ✅ Merged |
+| B-011 Identity schema, credential policy, audit log, seeders | #91 | security ×2 | ✅ Merged |
+| B-012 Sign in/out, `/me`, server-side sessions, P-1, P-8, guards | #95 | security ×4, a11y ×2 | ✅ Merged |
+| B-014 Registration and email verification (#14) | — | — | Refining |
+| #96 B-012 a11y polish (countdown announcement, menu divider, P-8 busy state) | — | — | Ready |
+
+Still to do in M2: B-015 reset password (#15), B-016 change password (#16), B-018–B-026 admin and configuration stories.
 
 **Decisions this sprint:**
 
 | ID | Decision |
 |---|---|
-| D-041 | Development authorized |
-| D-042 | SharedKernel HTTP vocabulary, `method-not-allowed`/`bad-request`, 32-hex `traceId` |
-| D-043 | N-3 budget measured raw |
-| D-044 | SharedKernel outbox plumbing, dead events kept, Dependabot security updates |
-| D-045 | Auth rate limits, DB TLS guard outside Development, `check:colors`, the one icon sanitizer bypass, budget = JS + CSS, critical-CSS inlining off |
-| D-046 | B-010 split: seeding framework now; N-1 generator → B-065 (#80, M3) |
-| D-039 amendment | `@angular-eslint` pre-approved |
+| D-047 | Auth emails through a direct Notifications contract (no token in the outbox); SMTP TLS required outside Development; first admin seeded from secrets |
+| D-048 | Email queue: stored `ContainsSecret`; 30-day body wipe also for `Failed`; SMTP host and From required outside Development |
+| D-049 | Keyed HMAC for unknown-email audit entries; all valid email characters in usernames; nullable audit IP |
+| D-050 | Data Protection keys in SQL Server (`identity.DataProtectionKeys`) |
+| D-051 | Staff with no role land on P-8 "No access yet" |
+| D-052 | Server-side sessions (`identity.Sessions`); sign-out audited |
+| D-053 | Absolute session lifetime of 30 days |
 
-**State at sprint end:**
-- **Backend:** ~433 tests (unit, integration on SQL Server, architecture).
-- **Frontend:** 171 tests. Initial bundle 307.6 kB raw (budget 500 kB, JS + CSS).
+**State now:**
+- **Backend:** 847 tests (unit, integration on SQL Server, architecture).
+- **Frontend:** 372 tests. Initial bundle 327 kB raw (budget 500 kB).
 - **CI:** all 4 required checks green on `main`.
+- **Runnable locally:** sign-in works end to end against a real database. Set the first admin with `dotnet user-secrets` (README, "Local secrets"), run `dotnet run` in `src/ServiceDesk.Host` and `npm start` in `src/web`, then open http://localhost:4200. Development migrates and seeds the local `ServiceDesk` database on startup.
 
-## Next session — start here (Sprint 2, M2)
+## Next session — start here
 
-Refine to Ready, then build at most 2 in parallel:
+1. **B-014** registration and verification (#14): refining now. Uses the D-047 auth-email contract and the B-012 sign-in.
+2. **#96** a11y polish (small, `ui`): can run in parallel with B-014.
+3. Then **B-015** forgot/reset password (#15). It must call `IUserSessions.EndAllAsync` (D-052) and stay enumeration-safe.
 
-1. **B-011** Identity schema (#11, `security`). The first real seeder goes here: roles and the first admin. Check that the build-time OpenAPI export still leaves `openapi.json` unchanged.
-2. **B-017** Directory schema (#17). It has no dependency on B-011, so it can run in parallel.
-3. **B-013** Email queue and SMTP with Mailpit (#13). It depends on B-006 (done) and adopts the outbox, so add the unique `[IntegrationEvent]` name check.
-4. Then **B-012** sign-in (#12), which needs B-011. The B-005 review requirements are in the #12 comment.
+## Lessons from Sprint 2 (process)
+
+- **Parallel builders on shared plumbing:** build the shared piece first, alone (B-017), then fan out. It worked well.
+- **Frontend tests under load:** heavy specs (axe, lazy chunks) need a warm-up `beforeAll` and controlled clocks. Pattern: `testing/shell.ts` `warmUp()`, the `SCHEDULE` token and `ManualSchedule`.
+- **Security reviews pay off:** the B-012 reviews caught a session-fixation bug and two enumeration leaks before merge. Keep re-reviewing every fix round on `security` stories.
+- **Fix-round limit:** B-012 needed an owner-approved third round. Brief auth stories with the enumeration and timing rules up front.
 
 ## Follow-ups noted, not yet scheduled
 
-- **Security hardening (#77, M5):**
-  - unsafe-endpoint startup guard;
-  - exact `Retry-After`;
-  - `__Host-` antiforgery cookie;
-  - `ForwardedHeaders` at deploy;
-  - `.tmp` sweep and orphan-file reconciliation;
-  - storage-root documentation;
-  - CSV formula injection (known gap).
-- **B-042 attachments (#42):** settle 415 vs `400 validation` for blocked types, and the code for empty files; delete-on-DB-failure. The details are in the #42 comment.
-- **Startup checks:** resolve options right after `Build()` (pattern: `ValidateLocalFileStorage`, `ProductionDatabaseGuard`). Relying only on `ValidateOnStart` races with `WebApplicationFactory` on Linux.
+- **Security hardening (#77, M5).** See the issue comments for details.
+  - From Sprint 1: unsafe-endpoint startup guard, exact `Retry-After`, `__Host-` antiforgery cookie, `ForwardedHeaders`, `.tmp` sweep and orphan reconciliation, storage-root docs, CSV formula injection.
+  - From Sprint 2:
+    - SMTP password must not come from appsettings; check MailKit for known vulnerabilities;
+    - CSV escaping now that usernames can start with `= + - @`;
+    - an empty-roles invitation CHECK;
+    - an audit-key ID for rotation;
+    - escaping cookie names when the Cookie header is rebuilt;
+    - the row-lock latency note.
+- **B-042 attachments (#42):** settle 415 vs `400 validation` for blocked types, and the code for empty files; delete-on-DB-failure.
+- **Startup checks:** resolve options right after `Build()`. Module hooks go through `ValidateServiceDeskModules()`.
+- **Data:**
+  - `HasStringEnum` CHECKs are case-insensitive under the default collation;
+  - move `OrganizationId` to SharedKernel `Ids/`, next to `UserId`;
+  - `GetTeamsOfUsersAsync` includes inactive teams, which callers filter.
+- **Tests:** M3 integration tests need a way to build cross-module test data, through HTTP or an approved IVT.
 - **Frontend:**
-  - `shared/ui/ticket-types.ts` is a local stand-in; swap it for generated types once the Ticketing endpoints exist.
-  - The portal's 600 px breakpoint lives in both SCSS and TS.
-  - Area icon sets must list every icon a screen uses.
-  - `sd-page-header` `numberLabel` and `sd-ticket-number` `ariaHideNumber` must be set together; a ticket-header wrapper is a candidate.
-- **Interceptor story (B-012+):** build `ProblemDetails` with `status: 0` for network errors, and pass `Retry-After` into the banner. On `antiforgery-failed`, retry exactly once.
-- **Chore:** Prettier reports CRLF differences in some `src/web` files. It isn't in CI; consider `.gitattributes eol=lf` for `src/web`.
-- **Code:** in `ServiceDesk.*` code, a bare `Directory` resolves to the module namespace; write `System.IO.Directory` in full.
+  - `shared/ui/ticket-types.ts` is a stand-in until the Ticketing endpoints exist;
+  - the portal's 600 px breakpoint lives in both SCSS and TS;
+  - `numberLabel` and `ariaHideNumber` must be set together.
+- **Chore:** CRLF Prettier noise in `src/web`; consider `.gitattributes eol=lf`.
+- **Code:** a bare `Directory` resolves to the module namespace in `ServiceDesk.*` code; write `System.IO.Directory` in full.
+
+## Sprint 1 — M1 Foundation (2026-12-14 – 2026-12-16) ✅
+
+All 10 stories merged (B-001 to B-010: #66, #67, #74, #71, #78, #73, #83, #79, #84, #82). Decisions D-041 to D-046.
 
 ## Hosting thoughts (2026-12-14) — still deferred to M5 (D-023)
 

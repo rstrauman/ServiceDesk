@@ -10,6 +10,8 @@ Authorization rules live in `docs/product/ROLES_PERMISSIONS.md`; this document c
   - Cookie: `HttpOnly`, `Secure`, `SameSite=Strict` (D-022). Email links open the static SPA shell, which needs no cookie, and the SPA's follow-up API calls are same-site. Each email-link flow gets an end-to-end test.
   - **Antiforgery/XSRF** protection enabled; Angular `HttpClient` XSRF support configured to match.
 - **No JWTs in browser storage.** Token auth can be added later for non-browser clients.
+- **Server-side sessions (D-052):** the cookie holds only a random session key, and the session is stored in `identity.Sessions`. Sign-out deletes the session, so a copied cookie stops working at once (OWASP ASVS V3.3.1). Password change, role change and deactivation end the user's other sessions by deleting their rows.
+- **Data Protection keys** (which encrypt the session cookie) are stored in SQL Server, in `identity.DataProtectionKeys` (D-050), so sessions survive restarts and redeploys.
 - API returns `401` for unauthenticated requests (no redirects to a login page from API endpoints).
 
 ## 2. Accounts & credentials
@@ -44,7 +46,7 @@ MFA/TOTP (target: staff, Phase 1.1) · SSO (Microsoft Entra ID / Google) · emai
 
 ## 3. Audit logging (D-015)
 
-Recorded in MVP: login success/failure, lockout, password reset requested/completed, invitation sent/accepted, role changes, account deactivation/reactivation. Each entry: actor, target user, event type, timestamp (UTC), IP address.
+Recorded in MVP: login success/failure, lockout, logout (D-052), password reset requested/completed, invitation sent/accepted, role changes, account deactivation/reactivation. Each entry: actor, target user, event type, timestamp (UTC), IP address.
 
 ## 4. Data protection
 

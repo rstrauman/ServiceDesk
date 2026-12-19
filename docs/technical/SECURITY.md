@@ -36,6 +36,7 @@ Authorization rules live in `docs/product/ROLES_PERMISSIONS.md`; this document c
 | Password reset token | Single-use, 1-hour expiry |
 | Session | 8-hour sliding expiration |
 | "Remember me" | 14-day persistent cookie |
+| Absolute session lifetime | 30 days after sign-in, however active; then the user signs in again (D-053) |
 | Revocation | Security stamp revalidated every ≤5 min; password change, role change, or deactivation invalidates other sessions |
 | Account removal | **Deactivate, never hard-delete** (preserves ticket history) |
 | Enumeration | Login, registration, and reset responses must not reveal whether an email exists |

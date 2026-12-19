@@ -57,6 +57,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-050 | Data Protection keys stored in SQL Server (`identity.DataProtectionKeys`) | Approved | 2026-12-18 |
 | D-051 | Staff with no role sign in to a "No access yet" page (P-8) | Approved | 2026-12-18 |
 | D-052 | Server-side sessions (`identity.Sessions`); sign-out is audited | Approved | 2026-12-18 |
+| D-053 | Absolute session lifetime of 30 days | Approved | 2026-12-19 |
 
 ---
 
@@ -652,4 +653,15 @@ Also clarified in DATABASE §6: `Attempts` counts every attempt, the successful 
    - *Alternative rejected:* rotating the security stamp on sign-out. A copied cookie would still work for up to 5 minutes, and signing out on one device would sign the user out everywhere.
    - Amends DATABASE §2 and SECURITY §1.
 2. **Sign-out is audited.** A new `Logout` event type in `AuthAuditLog`. Amends DATABASE §2 and SECURITY §3.
+
+## D-053 — Absolute session lifetime
+
+**Status:** Approved (2026-12-19) by the Product Owner, at the security review of #12.
+
+- *Problem:* both session lengths slide with no upper limit, so a session that keeps being used, such as a "Remember me" session used every few days, never has to sign in again. A stolen copy of the cookie would live until sign-out. OWASP ASVS L1 V3.3.2 expects periodic re-authentication.
+- *Decision:* every session ends at most **30 days after sign-in**, however active. The session's `CreatedAt` (DATABASE §2, `identity.Sessions`) is the reference.
+- *Alternatives rejected:*
+  - 14 days, which would make "Remember me" users sign in twice a month;
+  - no maximum, which doesn't meet ASVS L1.
+- Amends SECURITY §2.2.
 

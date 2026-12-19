@@ -5,7 +5,7 @@ import { Title } from '@angular/platform-browser';
 import { ADMIN_NAV } from '../../../admin/shell/admin-shell';
 import { WORKSPACE_NAV } from '../../../workspace/shell/workspace-shell';
 import { axeViolations } from '../../../../testing/axe';
-import { createAppHarness, el, setTheme } from '../../../../testing/shell';
+import { createAppHarness, el, setTheme, WARM_UP_TIMEOUT, warmUp } from '../../../../testing/shell';
 import { NavEntry, NavItem } from './sidebar-shell';
 
 function flatten(nav: readonly NavEntry[]): NavItem[] {
@@ -44,6 +44,9 @@ const AREAS = [
     ],
   },
 ];
+
+// Cold start (lazy chunks, axe) is paid here, not in the first test: see warmUp().
+beforeAll(warmUp, WARM_UP_TIMEOUT);
 
 describe.each(AREAS)('$area shell', ({ area, url, nav, labels }) => {
   afterEach(() => setTheme(null));

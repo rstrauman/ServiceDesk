@@ -3,7 +3,14 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { axeViolations } from '../../../../testing/axe';
-import { USERS, createAppHarness, el, settle } from '../../../../testing/shell';
+import {
+  USERS,
+  createAppHarness,
+  el,
+  settle,
+  WARM_UP_TIMEOUT,
+  warmUp,
+} from '../../../../testing/shell';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CurrentUser } from '../../../core/auth/current-user';
 
@@ -25,6 +32,9 @@ async function inArea(url: string, user: CurrentUser) {
   const harness = await createAppHarness(url, 'full', { user });
   return { harness, items: await openMenu(harness) };
 }
+
+// Cold start (lazy chunks, axe) is paid here, not in the first test: see warmUp().
+beforeAll(warmUp, WARM_UP_TIMEOUT);
 
 describe('UserMenu (B-012)', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());

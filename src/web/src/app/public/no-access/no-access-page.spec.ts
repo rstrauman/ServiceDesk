@@ -3,7 +3,16 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { axeViolations } from '../../../testing/axe';
-import { USERS, Viewport, createAppHarness, el, setTheme, settle } from '../../../testing/shell';
+import {
+  USERS,
+  Viewport,
+  createAppHarness,
+  el,
+  setTheme,
+  settle,
+  WARM_UP_TIMEOUT,
+  warmUp,
+} from '../../../testing/shell';
 import { AuthService } from '../../core/auth/auth.service';
 
 const text = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim();
@@ -12,6 +21,9 @@ async function open(viewport: Viewport = 'drawer') {
   const harness = await createAppHarness('/no-access', viewport, { user: USERS.noRole });
   return { harness, root: el(harness), http: TestBed.inject(HttpTestingController) };
 }
+
+// Cold start (lazy chunks, axe) is paid here, not in the first test: see warmUp().
+beforeAll(warmUp, WARM_UP_TIMEOUT);
 
 describe('P-8 NoAccessPage (/no-access, D-051)', () => {
   afterEach(() => {
@@ -67,11 +79,10 @@ describe('P-8 NoAccessPage (/no-access, D-051)', () => {
     expect(TestBed.inject(Router).url).toBe('/login');
   });
 
-  describe.each(['light', 'dark'] as const)('axe (%s theme)', (theme) => {
-    it.each(['phone', 'full'] as const)('has no violations (%s)', async (viewport) => {
-      setTheme(theme);
-      await open(viewport);
-      expect(await axeViolations()).toEqual([]);
-    });
+  // Same DOM at every width (only CSS changes), so one viewport per theme.
+  it.each(['light', 'dark'] as const)('has no axe violations (%s)', async (theme) => {
+    setTheme(theme);
+    await open('phone');
+    expect(await axeViolations()).toEqual([]);
   });
 });

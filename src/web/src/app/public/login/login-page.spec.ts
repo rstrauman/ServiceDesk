@@ -4,7 +4,16 @@ import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { axeViolations } from '../../../testing/axe';
-import { USERS, Viewport, createAppHarness, el, setTheme, settle } from '../../../testing/shell';
+import {
+  USERS,
+  Viewport,
+  createAppHarness,
+  el,
+  setTheme,
+  settle,
+  WARM_UP_TIMEOUT,
+  warmUp,
+} from '../../../testing/shell';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { AuthService } from '../../core/auth/auth.service';
 
@@ -63,6 +72,9 @@ async function failWith(
   }
   await harness.fixture.whenStable();
 }
+
+// Cold start (lazy chunks, axe) is paid here, not in the first test: see warmUp().
+beforeAll(warmUp, WARM_UP_TIMEOUT);
 
 describe('P-1 LoginPage (/login)', () => {
   afterEach(() => {
@@ -194,22 +206,33 @@ describe('P-1 LoginPage (/login)', () => {
   });
 
   it('429: Sign in is aria-disabled while the countdown runs, and works again after (N3)', async () => {
-    const { harness, root, http } = await open();
-    await failWith(harness, { status: 429, code: 'rate-limited' }, 429, { 'Retry-After': '1' });
-    const button = q<HTMLButtonElement>(root, 'button[type="submit"]');
-    expect(button.getAttribute('aria-disabled')).toBe('true');
-    expect(button.classList).toContain('busy');
-    button.click();
-    http.expectNone('/api/auth/login'); // blocked while counting down
+    // Only the countdown's clock is faked (as in the banner spec); Angular's scheduler keeps its
+    // real setTimeout, so whenStable() still settles. No real waiting happens.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
+    try {
+      const { harness, root, http } = await open();
+      await failWith(harness, { status: 429, code: 'rate-limited' }, 429, { 'Retry-After': '2' });
+      const button = q<HTMLButtonElement>(root, 'button[type="submit"]');
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.classList).toContain('busy');
+      button.click();
+      http.expectNone('/api/auth/login'); // blocked while counting down
 
-    await new Promise((r) => setTimeout(r, 1100));
-    await harness.fixture.whenStable();
-    expect(button.hasAttribute('aria-disabled')).toBe(false);
-    expect(text(root.querySelector(`${BANNER} .message`))).toBe('You can try again now.');
-    button.click();
-    http.expectOne('/api/auth/login').flush(USERS.agent);
-    await harness.fixture.whenStable();
-    expect(TestBed.inject(Router).url).toBe('/workspace');
+      vi.advanceTimersByTime(1000);
+      await harness.fixture.whenStable();
+      expect(button.getAttribute('aria-disabled')).toBe('true'); // 1 s left
+
+      vi.advanceTimersByTime(1000);
+      await harness.fixture.whenStable();
+      expect(button.hasAttribute('aria-disabled')).toBe(false);
+      expect(text(root.querySelector(`${BANNER} .message`))).toBe('You can try again now.');
+      button.click();
+      http.expectOne('/api/auth/login').flush(USERS.agent);
+      await harness.fixture.whenStable();
+      expect(TestBed.inject(Router).url).toBe('/workspace');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('429 without Retry-After: a generic "wait a moment" message', async () => {
@@ -405,18 +428,18 @@ describe('P-1 LoginPage (/login)', () => {
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
   });
 
-  describe.each(['light', 'dark'] as const)('axe (%s theme)', (theme) => {
-    it.each(['phone', 'full'] as const)(
-      'no violations by default and with an error (%s)',
-      async (viewport) => {
-        setTheme(theme);
-        const { harness } = await open('/login', viewport);
-        expect(await axeViolations()).toEqual([]);
-        await submit(harness); // inline errors
-        expect(await axeViolations()).toEqual([]);
-        await failWith(harness, INVALID, 401); // banner
-        expect(await axeViolations()).toEqual([]);
-      },
-    );
-  });
+  // One axe pass per state and theme. P-1 renders the same DOM at every width (no
+  // breakpoint-dependent markup; only CSS changes), so a second viewport would repeat the scan.
+  it.each(['light', 'dark'] as const)(
+    'has no axe violations by default, with inline errors and with the banner (%s)',
+    async (theme) => {
+      setTheme(theme);
+      const { harness } = await open('/login', 'phone');
+      expect(await axeViolations()).toEqual([]);
+      await submit(harness); // inline errors
+      expect(await axeViolations()).toEqual([]);
+      await failWith(harness, INVALID, 401); // banner
+      expect(await axeViolations()).toEqual([]);
+    },
+  );
 });

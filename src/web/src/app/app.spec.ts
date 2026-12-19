@@ -2,7 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { axeViolations } from '../testing/axe';
-import { createAppHarness, el } from '../testing/shell';
+import { createAppHarness, el, WARM_UP_TIMEOUT, warmUp } from '../testing/shell';
+
+// Cold start (lazy chunks, axe) is paid here, not in the first test: see warmUp().
+beforeAll(warmUp, WARM_UP_TIMEOUT);
 
 describe('app routes', () => {
   it('redirects / to /portal', async () => {

@@ -8,6 +8,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { HTTP_PROVIDERS } from '../app/app.config';
 import { routes } from '../app/app.routes';
+import { axeViolations } from './axe';
 import { provideRouteFocus } from '../app/core/a11y/route-focus';
 import { areaOfUrl } from '../app/core/auth/areas';
 import { AuthService } from '../app/core/auth/auth.service';
@@ -152,5 +153,37 @@ export function key(type: 'keydown' | 'keyup', name: string, keyCode: number): K
 export async function settle(rounds = 5): Promise<void> {
   for (let i = 0; i < rounds; i++) {
     await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+/**
+ * Generous on purpose: this hook absorbs the per-file cold start under parallel load (see below).
+ */
+export const WARM_UP_TIMEOUT = 60_000;
+
+/**
+ * Pays each test file's one-off costs in a `beforeAll` instead of inside its first test:
+ * loading the lazy route chunks (areas and public pages, with their Material modules) and
+ * axe-core's first run, which builds its rule cache. Every test file runs in its own module
+ * context, so these are cold once per file; on a busy machine with many files in parallel they
+ * took several seconds and pushed first tests past the 5 s test timeout.
+ *
+ * Use as `beforeAll(warmUp, WARM_UP_TIMEOUT)` in specs that create the app harness.
+ */
+export async function warmUp(): Promise<void> {
+  await Promise.all([
+    import('../app/portal/portal.routes'),
+    import('../app/workspace/workspace.routes'),
+    import('../app/admin/admin.routes'),
+    import('../app/public/public.routes'),
+    import('../app/shared/ui/not-found/not-found-page'),
+  ]);
+  const probe = document.createElement('div');
+  probe.innerHTML = '<button type="button">Warm up</button>';
+  document.body.appendChild(probe);
+  try {
+    await axeViolations(probe, ['region']);
+  } finally {
+    probe.remove();
   }
 }

@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
-import { createAppHarness, settle, USERS } from '../../../testing/shell';
+import { createAppHarness, settle, USERS, WARM_UP_TIMEOUT, warmUp } from '../../../testing/shell';
 import { HTTP_PROVIDERS } from '../../app.config';
 import { AuthService } from '../auth/auth.service';
 
@@ -20,6 +20,9 @@ function setXsrfCookie(value: string | null): void {
       ? 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/'
       : `XSRF-TOKEN=${value}; path=/`;
 }
+
+// Cold start (lazy chunks, axe) is paid here, not in the first test: see warmUp().
+beforeAll(warmUp, WARM_UP_TIMEOUT);
 
 describe('authInterceptor (401 → sign-in, SCREENS §5)', () => {
   afterEach(() => TestBed.inject(HttpTestingController).verify());

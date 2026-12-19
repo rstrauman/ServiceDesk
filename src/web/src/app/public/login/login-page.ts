@@ -118,7 +118,7 @@ export class LoginPage {
     viewChild.required<ElementRef<HTMLInputElement>>('passwordInput');
   private readonly submitButton = viewChild.required('submitButton', { read: ElementRef });
   private leaving = false;
-  private rateLimitTimer: ReturnType<typeof setTimeout> | undefined;
+  private rateLimitTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor() {
     // Don't make the form wait for `/me`; if it finds a session, leave for the home area. If a
@@ -146,7 +146,7 @@ export class LoginPage {
       }
     });
 
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.rateLimitTimer));
+    inject(DestroyRef).onDestroy(() => clearInterval(this.rateLimitTimer));
   }
 
   protected submit(): void {
@@ -206,10 +206,18 @@ export class LoginPage {
   private showError(problem: ProblemDetails, retryAfter: number | null): void {
     this.retryAfter.set(retryAfter);
     this.problem.set(problem);
-    clearTimeout(this.rateLimitTimer);
+    clearInterval(this.rateLimitTimer);
     if (problem.code === 'rate-limited' && retryAfter !== null) {
       this.rateLimited.set(true);
-      this.rateLimitTimer = setTimeout(() => this.rateLimited.set(false), retryAfter * 1000);
+      // A deadline checked every second, like the banner's countdown, so both end together and a
+      // throttled background tab still unblocks on time.
+      const deadline = Date.now() + retryAfter * 1000;
+      this.rateLimitTimer = setInterval(() => {
+        if (Date.now() >= deadline) {
+          clearInterval(this.rateLimitTimer);
+          this.rateLimited.set(false);
+        }
+      }, 1000);
     }
     afterNextRender(
       { write: () => this.messages().nativeElement.focus() },

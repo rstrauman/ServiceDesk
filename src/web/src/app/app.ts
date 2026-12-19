@@ -9,6 +9,7 @@ import {
   RouterOutlet,
 } from '@angular/router';
 import { filter, take } from 'rxjs';
+import { SCHEDULE } from './core/time/timer';
 
 /** Loads faster than this show nothing, so the indicator never flashes. */
 export const BOOT_INDICATOR_DELAY_MS = 300;
@@ -78,7 +79,10 @@ export class App {
   protected readonly showIndicator = signal(false);
 
   constructor() {
-    const timer = setTimeout(() => this.showIndicator.set(true), BOOT_INDICATOR_DELAY_MS);
+    const cancelTimer = inject(SCHEDULE)(
+      () => this.showIndicator.set(true),
+      BOOT_INDICATOR_DELAY_MS,
+    );
     const subscription = inject(Router)
       .events.pipe(
         filter(
@@ -92,12 +96,12 @@ export class App {
         take(1),
       )
       .subscribe(() => {
-        clearTimeout(timer);
+        cancelTimer();
         this.booting.set(false);
         this.showIndicator.set(false);
       });
     inject(DestroyRef).onDestroy(() => {
-      clearTimeout(timer);
+      cancelTimer();
       subscription.unsubscribe();
     });
   }

@@ -1,10 +1,20 @@
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { createAppHarness, el, settle, USERS } from '../../../testing/shell';
+import {
+  createAppHarness,
+  el,
+  settle,
+  USERS,
+  WARM_UP_TIMEOUT,
+  warmUp,
+} from '../../../testing/shell';
 import { CurrentUser } from './current-user';
 
 const url = () => TestBed.inject(Router).url;
+
+// Cold start (lazy chunks, axe) is paid here, not in the first test: see warmUp().
+beforeAll(warmUp, WARM_UP_TIMEOUT);
 
 /**
  * Route guards (SCREENS §1), through the real app routes. Guards only improve the UX; the API

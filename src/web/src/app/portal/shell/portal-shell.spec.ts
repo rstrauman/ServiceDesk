@@ -2,7 +2,17 @@ import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
 import { axeViolations } from '../../../testing/axe';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { createAppHarness, el, key, setTheme } from '../../../testing/shell';
+import {
+  createAppHarness,
+  el,
+  key,
+  setTheme,
+  WARM_UP_TIMEOUT,
+  warmUp,
+} from '../../../testing/shell';
+
+// Cold start (lazy chunks, axe) is paid here, not in the first test: see warmUp().
+beforeAll(warmUp, WARM_UP_TIMEOUT);
 
 describe('PortalShell', () => {
   afterEach(() => setTheme(null));

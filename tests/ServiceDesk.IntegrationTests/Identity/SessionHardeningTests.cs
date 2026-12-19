@@ -124,6 +124,36 @@ public sealed class SessionHardeningTests(IdentityDatabase database) : IAsyncLif
         Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
     }
 
+    [Theory]
+    [InlineData("__host-sd-session")]
+    [InlineData("__HOST-SD-SESSION")]
+    public async Task B012_a_session_cookie_sent_in_another_case_is_set_aside_too(string cookieName)
+    {
+        var id = await database.InsertUserAsync("agent@example.test", passwordHash: Hash(_password));
+        await using var host = new AuthHostFactory(database);
+        var browser = await SignedInAsync(host, "agent@example.test");
+        var oldCookie = browser.Session!;
+        var oldIds = await SessionIdsAsync(id);
+
+        // The framework reads cookie names without regard to case: the variant is the session for the cookie handler.
+        var variant = new Browser(host.CreateRawClient());
+        foreach (var (name, value) in browser.Cookies.Where(c => c.Key != Browser.SessionCookie))
+        {
+            variant.SetCookie(name, value);
+        }
+
+        variant.SetCookie(cookieName, oldCookie);
+        using (var login = await variant.LoginAsync("agent@example.test", _password))
+        {
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        }
+
+        Assert.NotEqual(SessionKey(host, oldCookie), SessionKey(host, variant.Session!));
+        var newIds = await SessionIdsAsync(id);
+        Assert.Single(newIds);
+        Assert.Empty(newIds.Intersect(oldIds));
+    }
+
     [Fact]
     public async Task B012_a_failed_sign_in_over_a_live_session_ends_it_clears_the_cookie_and_the_next_try_works()
     {
@@ -202,12 +232,13 @@ public sealed class SessionHardeningTests(IdentityDatabase database) : IAsyncLif
         Assert.Equal(HttpStatusCode.Unauthorized, me.StatusCode);
     }
 
-    // --- S1: every failure costs the same database work ------------------------------------------------------------
+    // --- S1 / S-A: every failure costs the same database work, and never a 500 ------------------------------------
 
     [Fact]
-    public async Task B012_unknown_email_wrong_password_and_lockout_cost_the_same_database_round_trips()
+    public async Task B012_every_failure_costs_the_same_database_round_trips()
     {
         await database.InsertUserAsync("agent@example.test", passwordHash: Hash(_password));
+        await database.InsertUserAsync("unconfirmed@example.test", passwordHash: Hash(_password), emailConfirmed: false);
         var locked = await database.InsertUserAsync("locked@example.test", passwordHash: Hash(_password));
         await database.ExecuteAsync("UPDATE [identity].Users SET LockoutEnd = DATEADD(minute, 10, SYSDATETIMEOFFSET()) WHERE Id = @id", ("@id", locked));
         var log = new DbCommandLog();
@@ -216,47 +247,64 @@ public sealed class SessionHardeningTests(IdentityDatabase database) : IAsyncLif
         var unknown = await FailedLoginCommandsAsync(host, log, "nobody@example.test", _password);
         var wrongPassword = await FailedLoginCommandsAsync(host, log, "agent@example.test", "Wrong-Horse-Battery-123");
         var lockedOut = await FailedLoginCommandsAsync(host, log, "locked@example.test", _password);
-        var wrongAgain = await FailedLoginCommandsAsync(host, log, "agent@example.test", "Wrong-Horse-Battery-123");
+        var unconfirmed = await FailedLoginCommandsAsync(host, log, "unconfirmed@example.test", _password);
 
-        // One lookup, then one save: a single batch in a transaction. A wrong password's failure count goes in the
-        // same batch as the audit entry: no extra SELECT for user validation, and no save of its own.
-        Assert.Equal(["SELECT", "BEGIN TRANSACTION", "INSERT", "COMMIT"], unknown);
+        // One lookup, then one transaction: the atomic failure-count UPDATE (matching no row when there is nothing to
+        // count) and the audit INSERT. No extra SELECT for user validation, no retry.
+        Assert.Equal(["SELECT", "BEGIN TRANSACTION", "UPDATE", "INSERT", "COMMIT"], unknown);
+        Assert.Equal(unknown, wrongPassword);
         Assert.Equal(unknown, lockedOut);
-        Assert.Equal(["SELECT", "BEGIN TRANSACTION", "INSERT+UPDATE", "COMMIT"], wrongPassword);
-        Assert.Equal(wrongPassword, wrongAgain);
-        Assert.Equal(2, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM [identity].Users WHERE Email = 'agent@example.test'"));
+        Assert.Equal(unknown, unconfirmed);
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM [identity].Users WHERE Email = 'agent@example.test'"));
+        Assert.Equal(0, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM [identity].Users WHERE Email = 'unconfirmed@example.test'"));
     }
 
     [Fact]
-    public async Task B012_a_failure_that_loses_a_race_is_counted_again_on_fresh_values_and_audited_once()
+    public async Task B012_a_failure_that_races_other_attempts_on_every_write_is_still_a_401_counted_once_and_audited_once()
     {
         var id = await database.InsertUserAsync("agent@example.test", passwordHash: Hash(_password));
         var log = new DbCommandLog();
         await using var host = new AuthHostFactory(database, commands: log);
-        var browser = await new Browser(host.CreateRawClient()).StartAsync();
-        log.Clear();
 
-        // Another attempt on the same account saves between this one's read and its save.
-        log.BeforeNextUpdate(() => database.ExecuteAsync(
+        // Before each of this request's writes, another attempt on the same account saves first (new stamp, count + 1).
+        log.BeforeEachUpdate(() => database.ExecuteAsync(
             "UPDATE [identity].Users SET AccessFailedCount = AccessFailedCount + 1, ConcurrencyStamp = NEWID() WHERE Id = @id", ("@id", id)));
-        using var response = await browser.LoginAsync("agent@example.test", "Wrong-Horse-Battery-123");
+        for (var attempt = 1; attempt <= 2; attempt++)
+        {
+            var browser = await new Browser(host.CreateRawClient()).StartAsync();
+            using var response = await browser.LoginAsync("agent@example.test", "Wrong-Horse-Battery-123");
+            await ProblemAssert.IsProblemAsync(response, HttpStatusCode.Unauthorized, "invalid-credentials");
+        }
 
-        await ProblemAssert.IsProblemAsync(response, HttpStatusCode.Unauthorized, "invalid-credentials");
-        // The conflicting save is rolled back (its transaction is disposed); the account is read again and saved once.
-        Assert.Equal(
-            ["SELECT", "BEGIN TRANSACTION", "INSERT+UPDATE", "SELECT", "BEGIN TRANSACTION", "INSERT+UPDATE", "COMMIT"],
-            log.Entries);
-        Assert.Equal(2, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM [identity].Users WHERE Id = @id", ("@id", id)));
-        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].AuthAuditLog WHERE TargetUserId = @id", ("@id", id)));
+        // Two simulated attempts and two real ones, each counted once.
+        Assert.Equal(4, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM [identity].Users WHERE Id = @id", ("@id", id)));
+        Assert.Equal(2, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].AuthAuditLog WHERE TargetUserId = @id", ("@id", id)));
     }
 
     [Fact]
-    public async Task B012_parallel_wrong_passwords_are_all_counted_and_the_fifth_locks_the_account()
+    public async Task B012_a_successful_sign_in_that_races_another_attempt_still_succeeds()
     {
         var id = await database.InsertUserAsync("agent@example.test", passwordHash: Hash(_password));
-        await database.ExecuteAsync("UPDATE [identity].Users SET AccessFailedCount = 2 WHERE Id = @id", ("@id", id));
+        var log = new DbCommandLog();
+        await using var host = new AuthHostFactory(database, commands: log);
+        log.BeforeEachUpdate(() => database.ExecuteAsync(
+            "UPDATE [identity].Users SET AccessFailedCount = AccessFailedCount + 1, ConcurrencyStamp = NEWID() WHERE Id = @id", ("@id", id)));
+        var browser = await new Browser(host.CreateRawClient()).StartAsync();
+
+        using var response = await browser.LoginAsync("agent@example.test", _password);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(0, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM [identity].Users WHERE Id = @id", ("@id", id)));
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users WHERE Id = @id AND LastLoginAt IS NOT NULL", ("@id", id)));
+    }
+
+    [Fact]
+    public async Task B012_a_parallel_burst_of_wrong_passwords_is_all_401s_and_locks_the_account_exactly_once()
+    {
+        const int burst = 12;
+        var id = await database.InsertUserAsync("agent@example.test", passwordHash: Hash(_password));
         await using var host = new AuthHostFactory(database);
-        var browsers = await Task.WhenAll(Enumerable.Range(0, 3).Select(_ => new Browser(host.CreateRawClient()).StartAsync()));
+        var browsers = await Task.WhenAll(Enumerable.Range(0, burst).Select(_ => new Browser(host.CreateRawClient()).StartAsync()));
 
         var responses = await Task.WhenAll(browsers.Select(b => b.LoginAsync("agent@example.test", "Wrong-Horse-Battery-123")));
 
@@ -268,10 +316,11 @@ public sealed class SessionHardeningTests(IdentityDatabase database) : IAsyncLif
             }
         }
 
+        // The fifth counted failure locks; the UPDATE counts nothing while locked, so the count restarts at 0 and stays.
         Assert.Equal(0, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM [identity].Users WHERE Id = @id", ("@id", id)));
-        Assert.True(await database.ScalarAsync<int>("SELECT CASE WHEN LockoutEnd > SYSDATETIMEOFFSET() THEN 1 ELSE 0 END FROM [identity].Users WHERE Id = @id", ("@id", id)) == 1);
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users WHERE Id = @id AND LockoutEnd > SYSDATETIMEOFFSET()", ("@id", id)));
         Assert.Equal(
-            ["LockedOut 1", "LoginFailed 3"],
+            ["LockedOut 1", $"LoginFailed {burst}"],
             await database.ColumnAsync("SELECT EventType + ' ' + CAST(COUNT(*) AS varchar(9)) FROM [identity].AuthAuditLog WHERE TargetUserId = @id GROUP BY EventType ORDER BY EventType", ("@id", id)));
     }
 

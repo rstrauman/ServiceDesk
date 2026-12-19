@@ -14,19 +14,19 @@ namespace ServiceDesk.IntegrationTests.Identity;
 internal sealed class DbCommandLog
 {
     private readonly ConcurrentQueue<string> _entries = new();
-    private Func<Task>? _beforeNextUpdate;
+    private Func<Task>? _beforeEachUpdate;
 
     public IReadOnlyList<string> Entries => [.. _entries];
 
-    /// <summary>Runs once, just before the next command that contains an UPDATE: e.g. another request saving first.</summary>
-    public void BeforeNextUpdate(Func<Task> action) => _beforeNextUpdate = action;
+    /// <summary>Runs just before every command that contains an UPDATE: e.g. another request saving first, every time.</summary>
+    public void BeforeEachUpdate(Func<Task> action) => _beforeEachUpdate = action;
 
     public void Clear() => _entries.Clear();
 
     private async Task RecordAsync(DbCommand command)
     {
         _entries.Enqueue(Describe(command));
-        if (command.CommandText.Contains("UPDATE", StringComparison.Ordinal) && Interlocked.Exchange(ref _beforeNextUpdate, null) is { } action)
+        if (command.CommandText.Contains("UPDATE", StringComparison.Ordinal) && _beforeEachUpdate is { } action)
         {
             await action();
         }

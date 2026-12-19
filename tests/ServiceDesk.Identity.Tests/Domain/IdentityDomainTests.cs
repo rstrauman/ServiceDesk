@@ -30,61 +30,6 @@ public sealed class UserTests
         Assert.Null(user.LastLoginAt);
     }
 
-    [Fact]
-    public void RecordLogin_sets_LastLoginAt_to_now_in_UTC()
-    {
-        var user = User.CreateStaff("agent@example.test", "Agent", _time);
-        var later = new FixedTimeProvider(FixedTimeProvider.Now.AddHours(3).ToOffset(TimeSpan.FromHours(2)));
-
-        user.RecordLogin(later);
-
-        Assert.Equal(FixedTimeProvider.Now.AddHours(3).UtcDateTime, user.LastLoginAt);
-        Assert.Equal(DateTimeKind.Utc, user.LastLoginAt!.Value.Kind);
-    }
-
-    [Fact]
-    public void RecordLogin_clears_the_failed_attempts_and_renews_the_concurrency_stamp()
-    {
-        var user = User.CreateStaff("agent@example.test", "Agent", _time);
-        user.RecordFailedLogin(5, TimeSpan.FromMinutes(15), _time);
-        var stamp = user.ConcurrencyStamp;
-
-        user.RecordLogin(_time);
-
-        Assert.Equal(0, user.AccessFailedCount);
-        Assert.NotEqual(stamp, user.ConcurrencyStamp);
-    }
-
-    [Fact]
-    public void RecordFailedLogin_counts_and_the_fifth_failure_locks_for_15_minutes_and_restarts_the_count()
-    {
-        var user = User.CreateStaff("agent@example.test", "Agent", _time);
-        var stamps = new HashSet<string?> { user.ConcurrencyStamp };
-
-        for (var failure = 1; failure <= 4; failure++)
-        {
-            user.RecordFailedLogin(5, TimeSpan.FromMinutes(15), _time);
-            Assert.Equal(failure, user.AccessFailedCount);
-            Assert.Null(user.LockoutEnd);
-            Assert.True(stamps.Add(user.ConcurrencyStamp), "Every change renews the concurrency stamp.");
-        }
-
-        user.RecordFailedLogin(5, TimeSpan.FromMinutes(15), _time);
-
-        Assert.Equal(0, user.AccessFailedCount);
-        Assert.Equal(FixedTimeProvider.Now.AddMinutes(15), user.LockoutEnd);
-        Assert.True(stamps.Add(user.ConcurrencyStamp));
-    }
-
-    [Fact]
-    public void RecordFailedLogin_rejects_a_nonsense_policy()
-    {
-        var user = User.CreateStaff("agent@example.test", "Agent", _time);
-
-        Assert.Throws<ArgumentOutOfRangeException>(() => user.RecordFailedLogin(0, TimeSpan.FromMinutes(15), _time));
-        Assert.Throws<ArgumentOutOfRangeException>(() => user.RecordFailedLogin(5, TimeSpan.Zero, _time));
-    }
-
     [Theory]
     [InlineData(null)]
     [InlineData(42)]

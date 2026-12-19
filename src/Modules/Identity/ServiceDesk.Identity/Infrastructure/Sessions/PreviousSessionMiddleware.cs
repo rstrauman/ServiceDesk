@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
@@ -63,13 +64,16 @@ internal sealed class PreviousSessionMiddleware(RequestDelegate next)
         await next(context);
     }
 
-    /// <summary>Removes the cookie, and any chunks of it (<c>nameC1</c>, <c>nameC2</c>, ...), from the Cookie header.</summary>
+    /// <summary>
+    /// Removes the cookie, and any chunks of it (<c>nameC1</c>, <c>nameC2</c>, ...), from the Cookie header. Names
+    /// match without regard to case, as the framework's cookie collection (which the cookie handler reads) matches them.
+    /// The header is rebuilt from that same parsed collection, so the two can't disagree about what the request sent.
+    /// </summary>
     private static void RemoveCookie(HttpRequest request, string name)
     {
-        var kept = request.Headers.Cookie
-            .SelectMany(header => (header ?? string.Empty).Split(';'))
-            .Select(pair => pair.Trim())
-            .Where(pair => pair.Length > 0 && !IsSessionCookie(pair, name))
+        var kept = request.Cookies
+            .Where(c => !IsSessionCookie(c.Key, name))
+            .Select(c => $"{c.Key}={Uri.EscapeDataString(c.Value)}")
             .ToArray();
 
         if (kept.Length == 0)
@@ -82,16 +86,16 @@ internal sealed class PreviousSessionMiddleware(RequestDelegate next)
         }
     }
 
-    private static bool IsSessionCookie(string pair, string name)
+    private static bool IsSessionCookie(string cookieName, string name)
     {
-        var cookieName = pair.Split('=', 2)[0].Trim();
-        if (!cookieName.StartsWith(name, StringComparison.Ordinal))
+        if (!cookieName.StartsWith(name, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
 
         var suffix = cookieName.AsSpan(name.Length);
-        return suffix.IsEmpty || (suffix.Length > 1 && suffix[0] == 'C' && int.TryParse(suffix[1..], out _));
+        return suffix.IsEmpty
+            || (suffix.Length > 1 && (suffix[0] is 'C' or 'c') && int.TryParse(suffix[1..], NumberStyles.None, CultureInfo.InvariantCulture, out _));
     }
 }
 

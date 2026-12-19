@@ -16,24 +16,25 @@ internal sealed record LoginCommand(string? Email, string? Password, IPAddress? 
 /// succeeded: unknown email, wrong password, unconfirmed email, deactivated account and lockout all return
 /// <see langword="null"/>, and each is audit-logged.
 /// <para>
-/// No enumeration by timing:
+/// No enumeration by timing or by error:
 /// <list type="bullet">
 /// <item>Every attempt with a usable password costs one password-hash verification, against the account's hash or,
 /// when there is none to check (unknown email, locked out, no password set), against a dummy hash. A password that is
 /// empty or over <see cref="CredentialPolicy.PasswordMaxLength"/> characters is a failed attempt like any other, but
 /// is never hashed, so a huge password can't buy expensive hashing.</item>
-/// <item>Every failure costs the same database work: the user lookup, then one save. A wrong password's failed-attempt
-/// count is changed on the entity (<see cref="User.RecordFailedLogin"/>) and saved with the audit entry, not through
-/// <c>UserManager.AccessFailedAsync</c>, which would save on its own and run the user validators' lookups first.</item>
+/// <item>Every failure costs the same database work: the user lookup, then one transaction with the same statements
+/// (<see cref="IIdentityUnitOfWork.SaveFailedLoginAsync"/>).</item>
+/// <item>The failure count is changed by one atomic UPDATE, never through the loaded entity, so concurrent attempts on
+/// one account can't conflict: no retry, and no 500 that only an existing account could produce.</item>
 /// </list>
 /// </para>
 /// <para>
-/// Known limit (check, then act): the lockout is read before the password is checked, and counted when the attempt
-/// is saved. Attempts on one account that run at the same moment all pass the check, so a burst can try a few
-/// passwords past the fifth failure before the lockout is saved. Each one is still counted (a concurrency conflict is
-/// retried on fresh values) and the account still locks. A locking read on every attempt would serialize sign-ins and
-/// cost a round trip that only an existing account pays; the per-client <c>auth-login</c> rate limit (SECURITY §5)
-/// bounds the burst instead.
+/// Known limit (check, then act): the lockout is read before the password is checked. Attempts on one account that
+/// run at the same moment all pass that check, so a burst can have a few passwords verified (and a right one among
+/// them accepted) after the failure that locks the account. The count itself is exact: the UPDATE counts only while the
+/// account is not locked out, so the account locks exactly once. A locking read on every attempt would serialize
+/// sign-ins and cost a round trip only an existing account pays; the per-client <c>auth-login</c> rate limit
+/// (SECURITY §5) bounds the burst instead.
 /// </para>
 /// </summary>
 internal sealed class LoginHandler(
@@ -41,12 +42,8 @@ internal sealed class LoginHandler(
     SignInManager<User> signInManager,
     DummyPasswordHash dummyHash,
     IAuthAuditWriter audit,
-    IIdentityUnitOfWork unitOfWork,
-    TimeProvider time)
+    IIdentityUnitOfWork unitOfWork)
 {
-    /// <summary>Saves tried before the last one, which fails loudly, when concurrent attempts change the same account.</summary>
-    private const int _maxConcurrencyAttempts = 3;
-
     /// <returns>The signed-in user, or <see langword="null"/> for any failure.</returns>
     public async Task<User?> HandleAsync(LoginCommand command, CancellationToken cancellationToken)
     {
@@ -55,36 +52,35 @@ internal sealed class LoginHandler(
         var password = command.Password ?? string.Empty;
         var passwordIsUsable = password.Length is > 0 and <= CredentialPolicy.PasswordMaxLength;
         var ip = command.IpAddress;
+        var policy = new LockoutPolicy(users.Options.Lockout.MaxFailedAccessAttempts, users.Options.Lockout.DefaultLockoutTimeSpan);
 
         var user = email.Length is > 0 and <= User.EmailMaxLength ? await users.FindByEmailAsync(email) : null;
         if (user is null)
         {
             VerifyDummy(password, passwordIsUsable);
-            audit.LoginFailedForUnknownEmail(email, ip);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await unitOfWork.SaveFailedLoginAsync(null, policy, _ => audit.LoginFailedForUnknownEmail(email, ip), cancellationToken);
             return null;
         }
 
         if (await users.IsLockedOutAsync(user))
         {
-            // Not counted again: the lockout runs its 15 minutes from the attempt that caused it.
+            // Not counted again (the UPDATE skips a locked-out account): the lockout runs its 15 minutes from the
+            // attempt that caused it.
             VerifyDummy(password, passwordIsUsable);
-            audit.LoginFailed(Id(user), ip);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await unitOfWork.SaveFailedLoginAsync(user.Id, policy, _ => audit.LoginFailed(Id(user), ip), cancellationToken);
             return null;
         }
 
         if (!passwordIsUsable || !await CheckPasswordAsync(user, password))
         {
-            // Counted (5 → 15-minute lockout) and audited, with the lockout if this attempt caused it. On a
-            // concurrency conflict it is counted again on top of the other attempt, so parallel guesses can't skip
-            // the lockout, and a race never turns into a different response.
-            await SaveWithRetryAsync(
-                async () =>
+            // Counted (5 → 15-minute lockout) and audited, with the lockout if this attempt caused it.
+            await unitOfWork.SaveFailedLoginAsync(
+                user.Id,
+                policy,
+                lockedNow =>
                 {
-                    user.RecordFailedLogin(users.Options.Lockout.MaxFailedAccessAttempts, users.Options.Lockout.DefaultLockoutTimeSpan, time);
                     audit.LoginFailed(Id(user), ip);
-                    if (await users.IsLockedOutAsync(user))
+                    if (lockedNow)
                     {
                         audit.LockedOut(Id(user), ip);
                     }
@@ -97,19 +93,12 @@ internal sealed class LoginHandler(
         // towards lockout, and the same response as a wrong password.
         if (!await signInManager.CanSignInAsync(user))
         {
-            audit.LoginFailed(Id(user), ip);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await unitOfWork.SaveFailedLoginAsync(null, policy, _ => audit.LoginFailed(Id(user), ip), cancellationToken);
             return null;
         }
 
-        await SaveWithRetryAsync(
-            () =>
-            {
-                user.RecordLogin(time);
-                audit.LoginSucceeded(Id(user), ip);
-                return Task.CompletedTask;
-            },
-            cancellationToken);
+        audit.LoginSucceeded(Id(user), ip);
+        await unitOfWork.SaveLoginAsync(user.Id, cancellationToken);
         return user;
     }
 
@@ -133,25 +122,6 @@ internal sealed class LoginHandler(
         {
             _ = users.PasswordHasher.VerifyHashedPassword(dummyHash.User, dummyHash.GetHash(users.PasswordHasher), password);
         }
-    }
-
-    /// <summary>
-    /// Applies the change and saves it in one round trip. When another attempt saved the same account first, the
-    /// change is applied again on the fresh values; the last try throws rather than lose it.
-    /// </summary>
-    private async Task SaveWithRetryAsync(Func<Task> apply, CancellationToken cancellationToken)
-    {
-        for (var attempt = 1; attempt < _maxConcurrencyAttempts; attempt++)
-        {
-            await apply();
-            if (await unitOfWork.TrySaveChangesAsync(cancellationToken))
-            {
-                return;
-            }
-        }
-
-        await apply();
-        await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }
 

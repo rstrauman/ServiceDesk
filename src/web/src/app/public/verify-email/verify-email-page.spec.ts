@@ -1,5 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Location } from '@angular/common';
+import { Location, PlatformLocation } from '@angular/common';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
@@ -21,6 +21,7 @@ import {
   AUTH_RESEND_VERIFICATION_URL,
   AUTH_VERIFY_EMAIL_URL,
 } from '../../core/auth/registration.service';
+import { VERIFIED_STATE_KEY } from './verify-email-page';
 import {
   RESEND_CONFIRMATION,
   RESEND_COOLDOWN_MS,
@@ -77,8 +78,10 @@ describe('P-4 VerifyEmailPage (/verify-email)', () => {
     const { harness, root, http } = await open();
     // The token isn't kept in history: the entry is replaced, without a new navigation.
     expect(TestBed.inject(Location).path()).toBe('/verify-email');
-    expect(location.search).toBe('');
-    expect(location.href).not.toContain(TOKEN);
+    // TestBed's PlatformLocation is Angular's mock, standing in for the address bar.
+    const bar = TestBed.inject(PlatformLocation);
+    expect(bar.search).toBe('');
+    expect(bar.href).not.toContain(TOKEN);
 
     const req = http.expectOne(AUTH_VERIFY_EMAIL_URL);
     expect(req.request.method).toBe('POST');
@@ -106,6 +109,47 @@ describe('P-4 VerifyEmailPage (/verify-email)', () => {
     } finally {
       announce.mockRestore();
     }
+  });
+
+  it('after a 204 the history entry is marked verified, still without the token', async () => {
+    const { harness } = await open();
+    await answer(harness, null, 204);
+    const loc = TestBed.inject(Location);
+    expect(loc.path()).toBe('/verify-email');
+    expect(TestBed.inject(PlatformLocation).href).not.toContain(TOKEN);
+    const state = loc.getState() as Record<string, unknown>;
+    expect(state[VERIFIED_STATE_KEY]).toBe(true);
+    expect(JSON.stringify(state)).not.toContain(TOKEN);
+    expect(JSON.stringify(state)).not.toContain(USER_ID);
+  });
+
+  it('Back to a verified entry (no parameters, sdVerified) → verified again, with no call', async () => {
+    const { harness, http } = await open();
+    await answer(harness, null, 204);
+    const router = TestBed.inject(Router);
+    router.setUpLocationChangeListener(); // app bootstrap does this; TestBed doesn't
+    await router.navigateByUrl('/login');
+    await harness.fixture.whenStable();
+    expect(heading(el(harness))).toBe('Sign in');
+
+    // The browser's Back (TestBed's PlatformLocation is Angular's mock): the entry and its
+    // state are restored and `popstate` fires; the router re-creates the page, no parameters.
+    TestBed.inject(PlatformLocation).back();
+    await settle();
+    await harness.fixture.whenStable();
+    expect(router.url).toBe('/verify-email');
+    http.expectNone(AUTH_VERIFY_EMAIL_URL);
+    expect(TestBed.inject(Location).path()).toBe('/verify-email');
+    const root = el(harness);
+    expect(heading(root)).toBe('Email verified');
+    expect(text(q(root, 'a.primary'))).toBe('Sign in');
+  });
+
+  it('a 400 invalid-token does not mark the entry verified', async () => {
+    const { harness } = await open();
+    await answer(harness, INVALID, 400);
+    const state = TestBed.inject(Location).getState() as Record<string, unknown> | null;
+    expect(state?.[VERIFIED_STATE_KEY]).toBeUndefined();
   });
 
   it('success: "Email verified" with a Sign in button to /login; nobody is signed in', async () => {
@@ -177,8 +221,18 @@ describe('P-4 VerifyEmailPage (/verify-email)', () => {
     expect(root.querySelector('[role="alert"], .messages [role="status"]')).toBeNull();
     expect(text(q(root, `${BANNER} .reference`))).toBe(`Reference: ${TRACE}`);
 
-    q<HTMLButtonElement>(root, `${BANNER} button`).click();
+    // The failed state also offers sign-in, as the invalid state does.
+    expect(text(q(root, '.alternate'))).toBe('Already verified? Sign in');
+
+    const retryButton = q<HTMLButtonElement>(root, `${BANNER} button`);
+    retryButton.focus();
+    retryButton.click();
     await settle();
+    harness.fixture.detectChanges();
+    // The banner (and its button) went away; focus is on the heading, not on <body>.
+    expect(root.querySelector(BANNER)).toBeNull();
+    expect(document.activeElement).toBe(q(root, 'main h1'));
+    expect(heading(root)).toBe('Verifying your email');
     const retry = http.expectOne(AUTH_VERIFY_EMAIL_URL); // the link was kept in memory
     expect(retry.request.body).toEqual({ userId: USER_ID, token: TOKEN });
     retry.flush(null, { status: 204, statusText: 'No Content' });

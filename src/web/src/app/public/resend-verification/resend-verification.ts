@@ -116,6 +116,7 @@ export class ResendVerification {
     }
 
     this.pending.set(true);
+    this.sent.set(false); // an old confirmation never sits next to a new outcome
     this.problem.set(null);
     this.retryAfter.set(null);
     void this.announcer.announce('Sending a new link', 'polite');

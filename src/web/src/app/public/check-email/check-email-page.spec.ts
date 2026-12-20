@@ -153,6 +153,27 @@ describe('P-3 CheckEmailPage (/check-email)', () => {
     expect(schedule.scheduled.filter((s) => s.ms === RESEND_COOLDOWN_MS)).toHaveLength(2);
   });
 
+  it('a new resend clears the old confirmation, so it never sits next to a new error', async () => {
+    const { harness, root, http } = await open('riya@example.com');
+    await resendOk(harness);
+    expect(root.querySelector('.confirmation')).not.toBeNull();
+    const button = resendButton(root);
+    expect(button.classList).toContain('cooling'); // not-allowed cursor, not "in progress"
+    schedule.advance(RESEND_COOLDOWN_MS);
+    await harness.fixture.whenStable();
+    expect(button.classList).not.toContain('cooling');
+
+    button.click();
+    harness.fixture.detectChanges();
+    expect(root.querySelector('.confirmation')).toBeNull(); // gone as soon as the send starts
+    http
+      .expectOne(AUTH_RESEND_VERIFICATION_URL)
+      .flush({ status: 500, code: 'server-error' }, { status: 500, statusText: 'Error' });
+    await harness.fixture.whenStable();
+    expect(root.querySelector(BANNER)).not.toBeNull();
+    expect(root.querySelector('.confirmation')).toBeNull();
+  });
+
   it('429: the countdown banner gets focus and resend is blocked until it ends', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     try {

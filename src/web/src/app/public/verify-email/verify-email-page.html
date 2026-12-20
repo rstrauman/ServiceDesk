@@ -9,7 +9,7 @@
     }
   }
   <!-- One h1 whose text follows the state, so focus on it (route focus) is never lost. -->
-  <h1 tabindex="-1">{{ heading() }}</h1>
+  <h1 #headingRef tabindex="-1">{{ heading() }}</h1>
 
   <!-- Focus target for problems (SCREENS §5); read once through focus, no live role. -->
   <div
@@ -26,8 +26,8 @@
 
   @switch (state()) {
     @case ('verifying') {
-      <!-- Busy, announced politely once (LiveAnnouncer); not a live region itself. -->
-      <p class="busy" aria-busy="true">
+      <!-- Announced politely once through LiveAnnouncer; not a live region itself. -->
+      <p class="busy">
         <mat-progress-spinner mode="indeterminate" diameter="20" aria-hidden="true" />
         <span>Checking your link…</span>
       </p>
@@ -41,6 +41,9 @@
         Verification links expire after 24 hours. Enter your email and we'll send you a new one.
       </p>
       <app-resend-verification />
+      <p class="alternate">Already verified? <a routerLink="/login">Sign in</a></p>
+    }
+    @case ('failed') {
       <p class="alternate">Already verified? <a routerLink="/login">Sign in</a></p>
     }
   }

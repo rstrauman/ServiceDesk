@@ -1,4 +1,5 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { PlatformLocation } from '@angular/common';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Title } from '@angular/platform-browser';
@@ -114,12 +115,12 @@ describe('P-2 RegisterPage (/register)', () => {
     const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
     const password = passwordInput(root);
     expect(describedBy(password)).toContain('12–128 characters');
-    expect(text(q(root, '.length-count'))).toBe('0 characters');
+    expect(text(q(root, '.length-count'))).toBe('0 characters, length not OK yet');
     expect(describedBy(password)).toContain('0 characters');
 
     type(password, 'short');
     await harness.fixture.whenStable();
-    expect(text(q(root, '.length-count'))).toBe('5 characters');
+    expect(text(q(root, '.length-count'))).toBe('5 characters, length not OK yet');
     expect(describedBy(password)).toContain('5 characters');
     type(password, 'still short');
     await harness.fixture.whenStable();
@@ -127,7 +128,7 @@ describe('P-2 RegisterPage (/register)', () => {
 
     type(password, 'twelve chars');
     await harness.fixture.whenStable();
-    expect(text(q(root, '.length-count'))).toBe('12 characters');
+    expect(text(q(root, '.length-count'))).toBe('12 characters, length OK'); // not by icon and colour alone
     expect(describedBy(password)).toContain('12 characters');
     expect(q(root, '.length-hint').classList).toContain('ok');
     expect(q(root, '.length-hint mat-icon').getAttribute('svgIcon')).toBe('check_circle');
@@ -224,7 +225,7 @@ describe('P-2 RegisterPage (/register)', () => {
 
     const router = TestBed.inject(Router);
     expect(router.url).toBe('/check-email'); // no email in the URL
-    expect(location.href).not.toContain('riya');
+    expect(TestBed.inject(PlatformLocation).href).not.toContain('riya'); // the mock address bar
     expect(text(q(el(harness), '.intro'))).toContain('riya@example.com');
     // Registering never signs in.
     expect(TestBed.inject(AuthService).user()).toBeNull();

@@ -32,6 +32,10 @@ const HEADINGS: Record<VerifyState, string> = {
   failed: "We couldn't verify your email",
 };
 
+const VERIFY_EMAIL_PATH = '/verify-email';
+/** History-state flag for an entry whose link was verified (holds no token). */
+export const VERIFIED_STATE_KEY = 'sdVerified';
+
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/;
 
@@ -46,6 +50,8 @@ const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/;
  *   a network/server error or `429` calls it again, with the same link kept in memory.
  * - Missing or malformed parameters, and any `400` (`invalid-token`), show the invalid state with
  *   a resend form that works like P-3's.
+ * - After a `204` the history entry is marked verified (`sdVerified`, no token), so Back, Forward
+ *   or a reload shows the success state again without a call.
  * - One `h1` element whose text follows the state, so focus on it is never lost; each outcome is
  *   announced politely. Problems go in the focused banner (`live="off"`).
  */
@@ -75,22 +81,33 @@ export class VerifyEmailPage {
   protected readonly retryAfter = signal<number | null>(null);
 
   private readonly messages = viewChild<ElementRef<HTMLElement>>('messages');
+  private readonly headingElement = viewChild.required<ElementRef<HTMLElement>>('headingRef');
+  private readonly location = inject(Location);
   private readonly link: VerifyEmailRequest | null;
   private started = false;
 
   constructor() {
     this.link = readLink(inject(ActivatedRoute).snapshot.queryParamMap);
-    stripQuery(inject(Location));
+    stripQuery(this.location);
 
     if (this.link) {
       this.verify();
+    } else if (isVerifiedEntry(this.location.getState())) {
+      // Back, Forward or a reload of an entry already verified: show the outcome again,
+      // without a token and without calling the API.
+      this.finish('verified');
     } else {
       this.finish('invalid');
     }
   }
 
-  /** Retry in the banner (after a network/server error or the `429` countdown). */
+  /**
+   * Retry in the banner (after a network/server error or the `429` countdown). The banner and
+   * its button go away, so focus moves to the heading first (it then reads "Verifying your
+   * email") instead of falling to `<body>`.
+   */
   protected retry(): void {
+    this.headingElement().nativeElement.focus();
     this.started = false;
     this.verify();
   }
@@ -105,7 +122,10 @@ export class VerifyEmailPage {
     this.retryAfter.set(null);
     this.announceAfterRender('Verifying your email');
     this.registration.verifyEmail(this.link).subscribe({
-      next: () => this.finish('verified'),
+      next: () => {
+        this.rememberVerified();
+        this.finish('verified');
+      },
       error: (error: unknown) => {
         const problem = toProblem(error);
         if (problem.status === 400 && problem.code !== 'antiforgery-failed') {
@@ -123,6 +143,19 @@ export class VerifyEmailPage {
     });
   }
 
+  /**
+   * Marks the current history entry (already without its query string) as verified, so Back,
+   * Forward or a reload shows "Email verified" instead of "invalid". Only the outcome is stored,
+   * never the token. Skipped if the user has already navigated elsewhere.
+   */
+  private rememberVerified(): void {
+    const path = this.location.path(false);
+    if (path !== VERIFY_EMAIL_PATH) return;
+    const state: unknown = this.location.getState();
+    const current = state !== null && typeof state === 'object' ? state : {};
+    this.location.replaceState(path, '', { ...current, [VERIFIED_STATE_KEY]: true });
+  }
+
   private finish(state: 'verified' | 'invalid'): void {
     this.state.set(state);
     this.announceAfterRender(HEADINGS[state]);
@@ -135,6 +168,14 @@ export class VerifyEmailPage {
       { injector: this.injector },
     );
   }
+}
+
+function isVerifiedEntry(state: unknown): boolean {
+  return (
+    state !== null &&
+    typeof state === 'object' &&
+    (state as Record<string, unknown>)[VERIFIED_STATE_KEY] === true
+  );
 }
 
 function readLink(params: { get(name: string): string | null }): VerifyEmailRequest | null {

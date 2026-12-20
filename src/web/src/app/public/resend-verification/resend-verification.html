@@ -46,6 +46,7 @@
     type="submit"
     class="resend"
     [class.busy]="blocked()"
+    [class.cooling]="coolingDown() && !pending()"
     [attr.aria-disabled]="blocked() ? 'true' : null"
     [attr.aria-describedby]="coolingDown() ? 'resend-cooldown' : null"
   >

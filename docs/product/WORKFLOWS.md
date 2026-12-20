@@ -68,7 +68,8 @@ MVP email is transactional only (REQUIREMENTS §1.1). There is no in-app notific
 | Event | Recipient | Template | Notes |
 |---|---|---|---|
 | Registration (new email) | User | `VerifyEmail` | Token body nulled after send |
-| Registration (existing email) | Existing account | `AccountAlreadyExists` | Enumeration-safe (SECURITY §2.2) |
+| Registration (existing **verified** email) | Existing account | `AccountAlreadyExists` | Enumeration-safe (SECURITY §2.2) |
+| Registration (existing **unverified** email) | That account | `VerifyEmail` | A fresh link; the password is unchanged (D-054) |
 | Password reset requested | User (if the account exists) | `PasswordReset` | The response is always 202 |
 | Invitation sent / resent | Invitee | `Invitation` | |
 | Public staff comment (incl. the duplicate notice and incident update fan-out) | Requester | `AgentReplied` | One email per comment |

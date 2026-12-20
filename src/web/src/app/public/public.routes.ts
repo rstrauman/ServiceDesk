@@ -1,6 +1,5 @@
 import { Routes } from '@angular/router';
 import checkCircle from '@material-symbols/svg-400/rounded/check_circle.svg';
-import error from '@material-symbols/svg-400/rounded/error.svg';
 import linkOff from '@material-symbols/svg-400/rounded/link_off.svg';
 import markEmailUnread from '@material-symbols/svg-400/rounded/mark_email_unread.svg';
 import visibility from '@material-symbols/svg-400/rounded/visibility.svg';
@@ -19,7 +18,6 @@ const REGISTER_ICONS: IconSet = { ...PASSWORD_ICONS, check_circle: checkCircle }
 const STATUS_ICONS: IconSet = {
   ...SHELL_ICONS,
   check_circle: checkCircle,
-  error,
   link_off: linkOff,
   mark_email_unread: markEmailUnread,
 };

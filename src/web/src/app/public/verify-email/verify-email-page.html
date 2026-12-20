@@ -1,13 +1,11 @@
 <app-public-layout>
+  <!-- No icon while verifying, or when failed (the banner has its own). -->
   @switch (state()) {
     @case ('verified') {
       <mat-icon class="hero success" svgIcon="check_circle" aria-hidden="true" />
     }
     @case ('invalid') {
       <mat-icon class="hero danger" svgIcon="link_off" aria-hidden="true" />
-    }
-    @case ('failed') {
-      <mat-icon class="hero danger" svgIcon="error" aria-hidden="true" />
     }
   }
   <!-- One h1 whose text follows the state, so focus on it (route focus) is never lost. -->

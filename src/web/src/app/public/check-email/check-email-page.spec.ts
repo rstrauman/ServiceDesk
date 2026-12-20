@@ -128,7 +128,7 @@ describe('P-3 CheckEmailPage (/check-email)', () => {
 
     // Shown without a live role, announced politely.
     const confirmation = q(root, '.confirmation');
-    expect(text(confirmation)).toBe("If that address needs verifying, we've sent a new link.");
+    expect(text(confirmation)).toBe("If that address is waiting for a password, we've sent a new link.");
     expect(confirmation.closest('[role], [aria-live]')).toBeNull();
     expect(announce).toHaveBeenCalledWith(RESEND_CONFIRMATION, 'polite');
 

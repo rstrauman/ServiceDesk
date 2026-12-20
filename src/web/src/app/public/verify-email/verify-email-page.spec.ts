@@ -114,6 +114,10 @@ describe('P-4 VerifyEmailPage "Set your password" (/verify-email)', () => {
     expect(password.required).toBe(true);
     expect(password.hasAttribute('maxlength')).toBe(false); // a pasted password is never cut
     expect(text(submitButton(root))).toBe('Set password');
+    // A way out for someone who reopens an already used link.
+    const signIn = q(root, '.alternate a');
+    expect(text(q(root, '.alternate'))).toBe('Already set your password? Sign in');
+    expect(signIn.getAttribute('href')).toBe('/login');
   });
 
   it('has a show-password toggle (WCAG 3.3.8)', async () => {

@@ -28,7 +28,7 @@ import { RateLimitGate } from '../form-support';
 /** Client cooldown between resends (B-014 AC 10). */
 export const RESEND_COOLDOWN_MS = 60_000;
 
-export const RESEND_CONFIRMATION = "If that address needs verifying, we've sent a new link.";
+export const RESEND_CONFIRMATION = "If that address is waiting for a password, we've sent a new link.";
 
 /**
  * "Resend the link" (P-3, and P-4's invalid-link state). Calls `resend-verification`, which is

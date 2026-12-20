@@ -88,7 +88,11 @@ internal sealed class IdentityUnitOfWork(IdentityDbContext db, TimeProvider time
                 u => u.SetProperty(x => x.PasswordHash, passwordHash)
                     .SetProperty(x => x.EmailConfirmed, true)
                     .SetProperty(x => x.SecurityStamp, securityStamp)
-                    .SetProperty(x => x.ConcurrencyStamp, concurrencyStamp),
+                    .SetProperty(x => x.ConcurrencyStamp, concurrencyStamp)
+                    // Failed sign-ins against the unfinished account (it had no password) must not carry
+                    // over: only the link holder gets here, so starting the new account clean is safe.
+                    .SetProperty(x => x.AccessFailedCount, 0)
+                    .SetProperty(x => x.LockoutEnd, (DateTimeOffset?)null),
                 cancellationToken);
         return updated == 1;
     }

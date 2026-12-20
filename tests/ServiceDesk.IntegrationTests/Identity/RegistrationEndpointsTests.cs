@@ -411,6 +411,40 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
     }
 
     [Fact]
+    public async Task D054_failed_sign_ins_against_the_unfinished_account_do_not_carry_over_into_the_finished_one()
+    {
+        await using var host = new AuthHostFactory(database);
+        var browser = await new Browser(host.CreateRawClient()).StartAsync();
+        var link = await RegisterAndGetLinkAsync(browser, "ada@example.test");
+
+        // A stranger builds up failures on the account before its owner sets a password.
+        for (var i = 0; i < 4; i++)
+        {
+            using var failed = await browser.LoginAsync("ada@example.test", "a guessed password");
+            await ProblemAssert.IsProblemAsync(failed, HttpStatusCode.Unauthorized, "invalid-credentials");
+        }
+
+        Assert.Equal(4, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM [identity].Users"));
+
+        using (var verify = await VerifyAsync(browser, link))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
+        }
+
+        Assert.Equal(0, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM [identity].Users"));
+        Assert.True(await database.ScalarAsync<bool>("SELECT CAST(CASE WHEN LockoutEnd IS NULL THEN 1 ELSE 0 END AS bit) FROM [identity].Users"));
+
+        // The owner's first typo is one failure, not the fifth: they aren't locked out.
+        using (var typo = await browser.LoginAsync("ada@example.test", "a typo of the password"))
+        {
+            await ProblemAssert.IsProblemAsync(typo, HttpStatusCode.Unauthorized, "invalid-credentials");
+        }
+
+        using var signIn = await browser.LoginAsync("ada@example.test", _password);
+        Assert.Equal(HttpStatusCode.OK, signIn.StatusCode);
+    }
+
+    [Fact]
     public async Task D054_a_link_works_once_the_second_use_is_invalid_token_and_changes_nothing()
     {
         await using var host = new AuthHostFactory(database);

@@ -41,11 +41,16 @@ internal static class AccountInput
         return null;
     }
 
-    /// <summary>12–128 characters (D-015), counted as typed: a password is never trimmed.</summary>
+    /// <summary>
+    /// 12–128 characters (D-015), counted as typed: a password is never trimmed. A password of whitespace only is
+    /// rejected too, because Identity's own validator rejects it (<c>PasswordTooShort</c>): whatever passes here must
+    /// pass Identity, or a new email would fail where an existing one doesn't (B-014 review, B1).
+    /// </summary>
     public static string? Password(string? password, IDictionary<string, string[]> errors)
     {
         ArgumentNullException.ThrowIfNull(errors);
-        if (password is { Length: >= CredentialPolicy.PasswordMinLength and <= CredentialPolicy.PasswordMaxLength })
+        if (password is { Length: >= CredentialPolicy.PasswordMinLength and <= CredentialPolicy.PasswordMaxLength }
+            && !string.IsNullOrWhiteSpace(password))
         {
             return password;
         }

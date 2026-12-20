@@ -7,7 +7,9 @@ namespace ServiceDesk.Identity.Application;
 /// <summary>
 /// Renders the B-014 account emails (WORKFLOWS §5) through <see cref="EmailTemplate"/>, which HTML-encodes every
 /// value. Links are built here from <c>App:PublicBaseUrl</c> only, never from request input. Each email goes to the
-/// account's stored address and greets it by its stored display name, never by what a registrant typed.
+/// account's stored address. <c>VerifyEmail</c> greets with a neutral "Hi," (D-055): with the newest registration
+/// winning, the stored name may be one an unverified stranger typed, and it must not reach the inbox owner.
+/// <c>AccountAlreadyExists</c> uses the verified account's stored name, never what a registrant typed.
 /// </summary>
 internal sealed class AccountEmails(IOptions<AppOptions> app)
 {
@@ -15,7 +17,7 @@ internal sealed class AccountEmails(IOptions<AppOptions> app)
         nameof(AuthEmailKind.VerifyEmail),
         "Verify your email address",
         """
-        Hi {{DisplayName}},
+        Hi,
 
         Confirm your email address to finish creating your ServiceDesk account:
 
@@ -25,7 +27,7 @@ internal sealed class AccountEmails(IOptions<AppOptions> app)
         If you didn't create an account, you can ignore this email.
         """,
         """
-        <p>Hi {{DisplayName}},</p>
+        <p>Hi,</p>
         <p>Confirm your email address to finish creating your ServiceDesk account:</p>
         <p><a href="{{Link}}">Verify your email address</a></p>
         <p>Or copy this link into your browser: {{Link}}</p>
@@ -65,11 +67,7 @@ internal sealed class AccountEmails(IOptions<AppOptions> app)
     public AuthEmail VerifyEmail(User user, string token)
     {
         ArgumentNullException.ThrowIfNull(user);
-        var content = _verifyEmail.Render(new Dictionary<string, string?>
-        {
-            ["DisplayName"] = user.DisplayName,
-            ["Link"] = VerificationLink(user, token),
-        });
+        var content = _verifyEmail.Render(new Dictionary<string, string?> { ["Link"] = VerificationLink(user, token) });
         return AuthEmail.From(user.Email!, AuthEmailKind.VerifyEmail, content);
     }
 

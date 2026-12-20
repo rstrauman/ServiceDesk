@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ServiceDesk.Identity.Application;
+using ServiceDesk.Identity.Domain;
 
 namespace ServiceDesk.Identity.Infrastructure;
 
@@ -71,5 +72,24 @@ internal sealed class IdentityUnitOfWork(IdentityDbContext db, TimeProvider time
         await db.Users
             .Where(u => u.Id == account)
             .ExecuteUpdateAsync(u => u.SetProperty(x => x.EmailConfirmed, true).SetProperty(x => x.ConcurrencyStamp, stamp), cancellationToken);
+    }
+
+    public async Task<bool> ReplaceUnverifiedRegistrationAsync(
+        Guid account, string passwordHash, string displayName, string securityStamp, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(passwordHash);
+        ArgumentException.ThrowIfNullOrEmpty(securityStamp);
+        var name = DomainText.Required(displayName, User.DisplayNameMaxLength, nameof(displayName));
+        var concurrencyStamp = Guid.NewGuid().ToString();
+
+        var updated = await db.Users
+            .Where(u => u.Id == account && !u.EmailConfirmed && u.IsActive)
+            .ExecuteUpdateAsync(
+                u => u.SetProperty(x => x.PasswordHash, passwordHash)
+                    .SetProperty(x => x.DisplayName, name)
+                    .SetProperty(x => x.SecurityStamp, securityStamp)
+                    .SetProperty(x => x.ConcurrencyStamp, concurrencyStamp),
+                cancellationToken);
+        return updated == 1;
     }
 }

@@ -39,6 +39,15 @@ internal interface IIdentityUnitOfWork
     /// the same moment, is harmless and never conflicts.
     /// </summary>
     Task ConfirmEmailAsync(Guid account, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// D-054 (amended), the newest registration wins: in one atomic UPDATE, gives the account the new password hash,
+    /// display name and security stamp (so earlier verification links stop working), and a new concurrency stamp, but
+    /// only while it is still unverified and active. Parallel calls never conflict; the last one to run wins.
+    /// </summary>
+    /// <returns><see langword="false"/> when the account is no longer unverified and active, and nothing changed.</returns>
+    Task<bool> ReplaceUnverifiedRegistrationAsync(
+        Guid account, string passwordHash, string displayName, string securityStamp, CancellationToken cancellationToken);
 }
 
 /// <summary>The SECURITY §2.2 lockout rule, as configured in Identity's options.</summary>

@@ -52,6 +52,102 @@ public sealed class RegistrationRulesTests
         Assert.False(AccountInput.IsValidEmail(new string('a', 244) + "@example.test"));
     }
 
+    // B1 (security review): whatever AccountInput accepts, Identity's own validators accept too, so creating an account
+    // can never fail on input where an existing email would not. Runs every registered validator from the real container.
+    public static TheoryData<string> PasswordCases =>
+    [
+        new string(' ', 12),
+        new string('\t', 12),
+        new string('\u00a0', 12), // no-break spaces: whitespace to .NET
+        " \t\r\n" + new string(' ', 10),
+        new string('\u200b', 12), // zero-width spaces: not whitespace
+        new string('a', 11),
+        new string('a', 12),
+        new string('a', 128),
+        new string('a', 129),
+        " leading-space",
+        "trailing-space ",
+        "inner space ok",
+        "p\u00e4ssw\u00f6rt-\U0001F511x",
+        new string('1', 12),
+    ];
+
+    [Theory]
+    [MemberData(nameof(PasswordCases))]
+    public async Task B1_AccountInput_and_Identity_agree_on_every_password(string password)
+    {
+        using var services = IdentityServices.Build();
+        using var scope = services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        Assert.Contains(users.PasswordValidators, v => v is PasswordValidator<User>);
+        Assert.Contains(users.PasswordValidators, v => v is MaximumLengthPasswordValidator);
+
+        var accepted = AccountInput.Password(password, new Dictionary<string, string[]>()) is not null;
+        var identityAccepts = (await users.ValidatePasswordAsync(password)).Succeeded;
+
+        Assert.Equal(identityAccepts, accepted);
+    }
+
+    public static TheoryData<string> EmailCases =>
+    [
+        "ada@example.test",
+        "ADA@EXAMPLE.TEST",
+        "a.b+tag@sub.example.test",
+        "o'neil@example.test",
+        "!#$%&'*+-/=?^_`{|}~@example.test",
+        "ada@localhost",
+        "a@b",
+        "ada.@example.test",
+        ".ada@example.test",
+        "ada..lovelace@example.test",
+        "ada@-example.test",
+        "ada@example..test",
+        "ada@[127.0.0.1]",
+        "ada@example.test.",
+        "\"ada\"@example.test",
+        "ada(comment)@example.test",
+        "ada@example.test ",
+        "jos\u00e9@example.test",
+        "ada@ex\u00e4mple.test",
+        new string('a', 243) + "@example.test",
+        new string('a', 64) + "@" + new string('b', 63) + ".test",
+    ];
+
+    [Theory]
+    [MemberData(nameof(EmailCases))]
+    public async Task B1_every_email_and_display_name_AccountInput_accepts_passes_the_domain_and_Identitys_user_validators(string email)
+    {
+        using var services = IdentityServices.Build();
+        using var scope = services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
+        Assert.NotEmpty(users.UserValidators);
+
+        foreach (var name in new[] { "A", "  Ada  ", new string('n', 100), "\u00c5sa \U0001F600", "<b>&amp;</b>" })
+        {
+            var errors = new Dictionary<string, string[]>();
+            if (AccountInput.Email(email, errors) is not { } validEmail || AccountInput.DisplayName(name, errors) is not { } validName)
+            {
+                continue;
+            }
+
+            var user = User.CreateRequester(validEmail, validName, organizationId: null, new FixedTimeProvider());
+            foreach (var validator in users.UserValidators)
+            {
+                var result = await validator.ValidateAsync(users, user);
+                Assert.True(result.Succeeded, $"Identity refused '{email}' / '{name}': {string.Join(", ", result.Errors.Select(e => e.Code))}");
+            }
+        }
+    }
+
+    [Fact]
+    public void B1_a_password_is_never_trimmed()
+    {
+        var password = "  twelve-plus-chars  ";
+
+        Assert.Same(password, AccountInput.Password(password, new Dictionary<string, string[]>()));
+        Assert.Null(AccountInput.Password(new string(' ', 12), new Dictionary<string, string[]>()));
+    }
+
     [Fact]
     public void B014_every_invalid_field_is_reported_under_its_camelCase_name()
     {
@@ -165,7 +261,7 @@ public sealed class RegistrationRulesTests
     // --- emails (AC 5) ----------------------------------------------------------------------------------------------
 
     [Fact]
-    public void B014_the_emails_encode_values_in_html_and_only_VerifyEmail_carries_the_token()
+    public void B014_the_emails_encode_values_in_html_VerifyEmail_greets_neutrally_and_only_it_carries_the_token()
     {
         using var services = ServicesWith("Production", "https://desk.example.test");
         var emails = services.GetRequiredService<AccountEmails>();
@@ -177,9 +273,10 @@ public sealed class RegistrationRulesTests
         Assert.Equal((AuthEmailKind.VerifyEmail, "ada@example.test"), (verify.Kind, verify.ToAddress));
         Assert.Contains($"https://desk.example.test/verify-email?userId={user.Id}&token=tok_en-123", verify.TextBody, StringComparison.Ordinal);
         Assert.Contains($"https://desk.example.test/verify-email?userId={user.Id}&amp;token=tok_en-123", verify.HtmlBody, StringComparison.Ordinal);
-        Assert.Contains("&lt;i&gt;Ada&lt;/i&gt;", verify.HtmlBody, StringComparison.Ordinal);
-        Assert.DoesNotContain("<i>", verify.HtmlBody, StringComparison.Ordinal);
+        Assert.StartsWith("Hi,", verify.TextBody, StringComparison.Ordinal); // D-055: a neutral greeting, never the name.
+        Assert.DoesNotContain("Ada", verify.TextBody + verify.HtmlBody + verify.Subject, StringComparison.Ordinal);
         Assert.Contains("24 hours", verify.TextBody, StringComparison.Ordinal);
+        Assert.Contains("&lt;i&gt;Ada&lt;/i&gt;", exists.HtmlBody, StringComparison.Ordinal);
 
         Assert.Equal((AuthEmailKind.AccountAlreadyExists, "ada@example.test"), (exists.Kind, exists.ToAddress));
         Assert.Contains("https://desk.example.test/login", exists.TextBody, StringComparison.Ordinal);

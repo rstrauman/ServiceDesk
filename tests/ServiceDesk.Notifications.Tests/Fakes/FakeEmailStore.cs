@@ -45,6 +45,25 @@ internal sealed class FakeEmailStore : IEmailStore
         return Task.CompletedTask;
     }
 
+    public Task<bool> AddWithinLimitAsync(
+        EmailMessage message, IReadOnlyCollection<string> cappedTemplates, int limit, DateTime since, CancellationToken cancellationToken)
+    {
+        Call();
+        lock (_lock)
+        {
+            var recent = _messages.Count(m => cappedTemplates.Contains(m.Template)
+                && string.Equals(m.ToAddress, message.ToAddress, StringComparison.OrdinalIgnoreCase)
+                && m.CreatedAt >= since);
+            if (recent >= limit)
+            {
+                return Task.FromResult(false);
+            }
+
+            _messages.Add(message);
+            return Task.FromResult(true);
+        }
+    }
+
     public Task<int> AddForEventAsync(Guid sourceEventId, IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken)
     {
         Call();

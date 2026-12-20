@@ -64,6 +64,16 @@ internal interface IEmailStore
     Task AddAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Adds and saves <paramref name="message"/> unless its recipient already has <paramref name="limit"/> messages
+    /// with one of <paramref name="cappedTemplates"/> created at or after <paramref name="since"/> (D-055). The address
+    /// is compared case-insensitively. Check and insert are atomic per address: concurrent calls for one address never
+    /// get past the limit together.
+    /// </summary>
+    /// <returns><see langword="false"/> when the limit was reached and nothing was added.</returns>
+    Task<bool> AddWithinLimitAsync(
+        EmailMessage message, IReadOnlyCollection<string> cappedTemplates, int limit, DateTime since, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Adds and saves the messages of one source event, skipping any (event, template, address) already queued, so a
     /// redelivered event queues nothing twice (DATABASE §6, ARCHITECTURE §3.3).
     /// </summary>

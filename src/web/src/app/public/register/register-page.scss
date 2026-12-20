@@ -1,0 +1,47 @@
+@use '../public-page';
+
+// Layout (header, column, card) comes from app-public-layout; this styles the projected form.
+@include public-page.heading;
+@include public-page.messages;
+@include public-page.alternate-link;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sd-sys-space-1);
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+// The hint row needs room for the start hint and the count, and the password field keeps space
+// below it before the button.
+.password {
+  margin-block-end: var(--sd-sys-space-4);
+}
+
+.length-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sd-sys-space-1);
+
+  // Icon + text + colour (DESIGN_SYSTEM §7, 1.4.1): never colour alone.
+  &.ok {
+    color: var(--sd-sys-success);
+  }
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+.length-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.submit {
+  @include public-page.primary-action;
+}

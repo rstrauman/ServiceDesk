@@ -1,0 +1,153 @@
+<app-public-layout>
+  <h1 tabindex="-1">Create account</h1>
+  <p class="intro">Create a {{ appName }} account to raise and follow your requests.</p>
+
+  <!-- Focus target for problems (SCREENS §5). A named group; the banner has no live role, so the
+       message is read once, when focus lands here. -->
+  <div
+    #messages
+    class="messages"
+    tabindex="-1"
+    [attr.role]="problem() ? 'group' : null"
+    [attr.aria-label]="problem() ? 'Problem creating your account' : null"
+  >
+    @if (problem(); as p) {
+      <sd-problem-banner
+        [problem]="p"
+        [retryAfter]="retryAfter()"
+        live="off"
+        (retry)="retrySubmit()"
+      />
+    }
+  </div>
+
+  <form
+    class="form"
+    [formGroup]="form"
+    novalidate
+    [attr.aria-busy]="pending()"
+    (ngSubmit)="submit()"
+  >
+    <mat-form-field appearance="outline">
+      <mat-label>Name</mat-label>
+      <input
+        #displayNameInput
+        matInput
+        type="text"
+        formControlName="displayName"
+        autocomplete="name"
+        required
+      />
+      @if (serverError('displayName'); as message) {
+        <mat-error>{{ message }}</mat-error>
+      } @else if (form.controls.displayName.hasError('required')) {
+        <mat-error>Enter your name.</mat-error>
+      } @else if (form.controls.displayName.hasError('maxlength')) {
+        <mat-error>Use {{ limits.DISPLAY_NAME_MAX }} characters or fewer.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Email</mat-label>
+      <input
+        #emailInput
+        matInput
+        type="email"
+        formControlName="email"
+        autocomplete="email"
+        inputmode="email"
+        autocapitalize="none"
+        spellcheck="false"
+        required
+      />
+      @if (serverError('email'); as message) {
+        <mat-error>{{ message }}</mat-error>
+      } @else if (form.controls.email.hasError('required')) {
+        <mat-error>Enter your email address.</mat-error>
+      } @else if (form.controls.email.hasError('maxlength')) {
+        <mat-error>Use {{ limits.EMAIL_MAX }} characters or fewer.</mat-error>
+      } @else if (form.controls.email.hasError('email')) {
+        <mat-error>Enter an email address like name&#64;example.com.</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="password">
+      <mat-label>Password</mat-label>
+      <input
+        #passwordInput
+        matInput
+        [type]="showPassword() ? 'text' : 'password'"
+        formControlName="password"
+        autocomplete="new-password"
+        autocapitalize="none"
+        spellcheck="false"
+        required
+      />
+      <!-- WCAG 3.3.8 (DESIGN_SYSTEM §7): a "show password" toggle; paste is never blocked, and
+           there is no maxlength attribute, which would cut a pasted password short silently. -->
+      <button
+        matIconButton
+        matSuffix
+        type="button"
+        class="reveal"
+        aria-label="Show password"
+        matTooltip="Show password"
+        [attr.aria-pressed]="showPassword()"
+        (click)="togglePassword()"
+      >
+        <mat-icon [svgIcon]="showPassword() ? 'visibility_off' : 'visibility'" aria-hidden="true" />
+      </button>
+      <!-- Live length hint (SCREENS §3.1). Not a live region: the valid/invalid change is
+           announced through LiveAnnouncer instead of every keystroke. -->
+      <mat-hint class="length-hint" [class.ok]="passwordLengthOk()">
+        @if (passwordLengthOk()) {
+          <mat-icon svgIcon="check_circle" aria-hidden="true" />
+        }
+        {{ limits.PASSWORD_MIN }}–{{ limits.PASSWORD_MAX }} characters
+      </mat-hint>
+      <mat-hint align="end" class="length-count">
+        {{ passwordLength() }}<span class="sd-visually-hidden"> characters entered</span>
+      </mat-hint>
+      @if (serverError('password'); as message) {
+        <mat-error>{{ message }}</mat-error>
+      } @else if (form.controls.password.hasError('required')) {
+        <mat-error
+          >Enter a password of {{ limits.PASSWORD_MIN }}–{{
+            limits.PASSWORD_MAX
+          }}
+          characters.</mat-error
+        >
+      } @else if (form.controls.password.hasError('minlength')) {
+        <mat-error
+          >Use at least {{ limits.PASSWORD_MIN }} characters (you have
+          {{ passwordLength() }}).</mat-error
+        >
+      } @else if (form.controls.password.hasError('maxlength')) {
+        <mat-error
+          >Use {{ limits.PASSWORD_MAX }} characters or fewer (you have
+          {{ passwordLength() }}).</mat-error
+        >
+      }
+    </mat-form-field>
+
+    <!-- Not `disabled` while blocked: it keeps focus and its filled colours (muted), and
+         aria-disabled tells assistive tech it does nothing right now. -->
+    <button
+      #submitButton
+      matButton="filled"
+      type="submit"
+      class="submit"
+      [class.busy]="blocked()"
+      [attr.aria-disabled]="blocked() ? 'true' : null"
+    >
+      @if (pending()) {
+        <mat-progress-spinner mode="indeterminate" diameter="18" aria-hidden="true" />
+        Creating account…
+      } @else {
+        Create account
+      }
+    </button>
+  </form>
+
+  <p class="alternate">Already have an account? <a routerLink="/login">Sign in</a></p>
+</app-public-layout>

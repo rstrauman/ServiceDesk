@@ -1,0 +1,23 @@
+@use '../public-page';
+
+@include public-page.heading;
+@include public-page.messages;
+@include public-page.alternate-link;
+@include public-page.hero-icon;
+
+.busy {
+  display: flex;
+  align-items: center;
+  gap: var(--sd-sys-space-3);
+  margin: 0;
+  color: var(--sd-sys-on-surface-muted);
+  font: var(--sd-sys-type-body-md);
+
+  mat-progress-spinner {
+    flex: none;
+  }
+}
+
+.primary {
+  @include public-page.primary-action;
+}

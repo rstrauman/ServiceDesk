@@ -2,6 +2,7 @@
 
 // Layout (header, column, card) comes from app-public-layout; this styles the projected form.
 @include public-page.heading;
+@include public-page.alternate-link;
 
 .messages {
   &:focus {

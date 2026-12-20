@@ -1,6 +1,6 @@
 # Project Status
 
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-20
 **Phase:** 4 — Development (authorized 2026-12-14, D-041). Sprint 1 (M1 Foundation) complete. **Sprint 2 (M2 Accounts & configuration) in progress.**
 **Sprint:** 2 started 2026-12-17
 
@@ -14,7 +14,7 @@ Board: https://github.com/users/rstrauman/projects/1
 | B-013 Email queue, SMTP sender, retention, auth-email contract | #90 | security | ✅ Merged |
 | B-011 Identity schema, credential policy, audit log, seeders | #91 | security ×2 | ✅ Merged |
 | B-012 Sign in/out, `/me`, server-side sessions, P-1, P-8, guards | #95 | security ×4, a11y ×2 | ✅ Merged |
-| B-014 Registration and email verification (#14) | — | — | Refining |
+| B-014 Registration and set-password email verification | #99 | security ×4, a11y ×3 | PR open, awaiting merge |
 | #96 B-012 a11y polish (countdown announcement, menu divider, P-8 busy state) | — | — | Ready |
 
 Still to do in M2: B-015 reset password (#15), B-016 change password (#16), B-018–B-026 admin and configuration stories.
@@ -30,18 +30,23 @@ Still to do in M2: B-015 reset password (#15), B-016 change password (#16), B-01
 | D-051 | Staff with no role land on P-8 "No access yet" |
 | D-052 | Server-side sessions (`identity.Sessions`); sign-out audited |
 | D-053 | Absolute session lifetime of 30 days |
+| D-054 | Verification links last 24 hours; **the password is set on the emailed link**, not at registration |
+| D-055 | Self-service auth emails capped at 3 per address per hour; no typed display name in `VerifyEmail` |
 
 **State now:**
-- **Backend:** 847 tests (unit, integration on SQL Server, architecture).
-- **Frontend:** 372 tests. Initial bundle 327 kB raw (budget 500 kB).
+- **Backend:** 847 tests on main; 992 with B-014 (#99).
+- **Frontend:** 372 tests on main; 417 with B-014. Initial bundle 327.7 kB raw (budget 500 kB).
 - **CI:** all 4 required checks green on `main`.
 - **Runnable locally:** sign-in works end to end against a real database. Set the first admin with `dotnet user-secrets` (README, "Local secrets"), run `dotnet run` in `src/ServiceDesk.Host` and `npm start` in `src/web`, then open http://localhost:4200. Development migrates and seeds the local `ServiceDesk` database on startup.
 
 ## Next session — start here
 
-1. **B-014** registration and verification (#14): refining now. Uses the D-047 auth-email contract and the B-012 sign-in.
-2. **#96** a11y polish (small, `ui`): can run in parallel with B-014.
-3. Then **B-015** forgot/reset password (#15). It must call `IUserSessions.EndAllAsync` (D-052) and stay enumeration-safe.
+1. **#99 (B-014):** if the owner has merged it, move #14 to Done. Then delete the local `feat/14-*` branches and the `b014-combined` worktree.
+2. **#96 a11y polish** (small, `ui`): the B-012 and B-014 nits are collected in its comments.
+3. **B-015 forgot/reset password (#15):** refine it.
+   - It must call `IUserSessions.EndAllAsync` (D-052), stay enumeration-safe and count toward the D-055 cap.
+   - Decide what to do for passwordless, unfinished accounts (see the #15 comment).
+4. **Then:** B-016 change password and account page (#16, which includes display-name editing), and the B-018–B-026 admin stories (#20 has a note on unfinished accounts).
 
 ## Lessons from Sprint 2 (process)
 
@@ -49,6 +54,8 @@ Still to do in M2: B-015 reset password (#15), B-016 change password (#16), B-01
 - **Frontend tests under load:** heavy specs (axe, lazy chunks) need a warm-up `beforeAll` and controlled clocks. Pattern: `testing/shell.ts` `warmUp()`, the `SCHEDULE` token and `ManualSchedule`.
 - **Security reviews pay off:** the B-012 reviews caught a session-fixation bug and two enumeration leaks before merge. Keep re-reviewing every fix round on `security` stories.
 - **Fix-round limit:** B-012 needed an owner-approved third round. Brief auth stories with the enumeration and timing rules up front.
+- **Design flaws surface in review:** B-014's security review overturned the registration design twice: first the password kept from the first registration, then the newest registration winning. On the next auth story, ask "who can end up holding a known credential?" while refining, before the builders start.
+- **Machine limits:** a full backend run alongside frontend tests and agents ran out of memory once. Run heavy checks one after another, not side by side.
 
 ## Follow-ups noted, not yet scheduled
 

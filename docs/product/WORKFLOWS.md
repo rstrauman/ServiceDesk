@@ -69,13 +69,15 @@ MVP email is transactional only (REQUIREMENTS §1.1). There is no in-app notific
 |---|---|---|---|
 | Registration (new email) | User | `VerifyEmail` | Token body nulled after send |
 | Registration (existing **verified** email) | Existing account | `AccountAlreadyExists` | Enumeration-safe (SECURITY §2.2) |
-| Registration (existing **unverified** email) | That account | `VerifyEmail` | A fresh link; the password is unchanged (D-054) |
+| Registration (existing **unverified** email) | That account | `VerifyEmail` | The newest registration's password and name replace the old ones; older links stop working (D-054) |
 | Password reset requested | User (if the account exists) | `PasswordReset` | The response is always 202 |
 | Invitation sent / resent | Invitee | `Invitation` | |
 | Public staff comment (incl. the duplicate notice and incident update fan-out) | Requester | `AgentReplied` | One email per comment |
 | Ticket resolved | Requester | `TicketResolved` | Contains the resolution comment. **Replaces** `AgentReplied` for that comment. |
 | Requester comment on an **assigned** ticket | Assignee | `RequesterReplied` | Covers L-2 and reopen-by-reply (L-3). Unassigned tickets rely on the team queue. |
 | Internal notes, assignment, transfer, priority change, auto-close, withdraw | — | none | Not in MVP |
+
+Self-service auth emails (`VerifyEmail`, `AccountAlreadyExists`, `PasswordReset`) are capped at 3 per address per hour. Extra emails are silently not sent, and the response doesn't change. `VerifyEmail` doesn't echo the display name the registrant typed (D-055).
 
 Emails never contain internal notes or staff-only data.
 

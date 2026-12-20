@@ -64,6 +64,7 @@ Recorded in MVP: login success/failure, lockout, logout (D-052), password reset 
 - Rate limiting (ASP.NET Core rate limiter) on login, registration, password reset, and invite acceptance. Per-IP limits (D-045, configurable):
   - `auth-login` (login): 10 per minute.
   - `auth-email` (register, resend verification, forgot password): 10 per 15 minutes.
+  - Also a cap per **recipient**: at most 3 self-service auth emails per address per rolling hour. Extra emails are silently not sent, and the response is unchanged (D-055).
   - `auth-token` (verify email, reset password, invitation lookup and accept): 20 per 15 minutes.
 - In every **non-Development** environment the app **refuses to start** if the database connection string has `TrustServerCertificate=True` or `Encrypt` other than `Mandatory`/`Strict` (D-045). Both are allowed locally only.
 - In every **non-Development** environment the app also **refuses to start** unless SMTP uses TLS (`StartTls` or `SslOnConnect`) (D-047). Development uses Mailpit on localhost without TLS. It also refuses to start if the SMTP host or From address is missing (D-048).

@@ -475,6 +475,13 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         var ada = await RegisterAndGetLinkAsync(browser, "ada@example.test");
         var bob = await RegisterAndGetLinkAsync(browser, "bob@example.test");
         var gone = await RegisterAndGetLinkAsync(browser, "gone@example.test");
+        var carol = await RegisterAndGetLinkAsync(browser, "carol@example.test");
+
+        // Carol shares Ada's security stamp, so only the user ID in the token tells them apart.
+        await database.ExecuteAsync(
+            "UPDATE [identity].Users SET SecurityStamp = (SELECT SecurityStamp FROM [identity].Users WHERE Id = @ada) WHERE Id = @carol",
+            ("@ada", ada.UserId),
+            ("@carol", carol.UserId));
         await database.ExecuteAsync("UPDATE [identity].Users SET IsActive = 0 WHERE Id = @id", ("@id", gone.UserId));
         var tampered = ada.Token[..^4] + (ada.Token[^4..] == "AAAA" ? "BBBB" : "AAAA");
 
@@ -482,6 +489,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         [
             (Guid.NewGuid().ToString(), ada.Token), // unknown user
             (bob.UserId.ToString(), ada.Token), // another user's token
+            (carol.UserId.ToString(), ada.Token), // another user's token, with the same security stamp
             (ada.UserId.ToString(), tampered),
             (ada.UserId.ToString(), "not a token"),
             (ada.UserId.ToString(), "AAAA"),

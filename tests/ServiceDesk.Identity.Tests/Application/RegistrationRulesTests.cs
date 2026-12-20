@@ -128,6 +128,8 @@ public sealed class RegistrationRulesTests
         Assert.Matches("^[A-Za-z0-9_-]+$", token);
         Assert.True(await provider.ValidateAsync(purpose, token, users, ada));
         Assert.False(await provider.ValidateAsync(purpose, token, users, bob));
+        bob.SecurityStamp = ada.SecurityStamp; // Even with the same stamp, the user ID must match.
+        Assert.False(await provider.ValidateAsync(purpose, token, users, bob));
         Assert.False(await provider.ValidateAsync("ResetPassword", token, users, ada));
         Assert.False(await provider.ValidateAsync(purpose, token[..^2] + (token[^2..] == "AA" ? "BB" : "AA"), users, ada));
         Assert.False(await provider.ValidateAsync(purpose, "!!", users, ada));

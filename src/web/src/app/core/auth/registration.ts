@@ -13,19 +13,27 @@
  * Keep all three in this one file so that swap is trivial.
  */
 
-/** `POST /api/auth/register` → `202` with an empty body, for every valid input. */
+/**
+ * `POST /api/auth/register` → `202` with an empty body, for every valid input. No password: it
+ * is set on the emailed link (D-054).
+ */
 export interface RegisterRequest {
   readonly email: string;
-  readonly password: string;
   readonly displayName: string;
 }
 
-/** `POST /api/auth/verify-email` → `204`, or `400 invalid-token` for any failure. */
+/**
+ * `POST /api/auth/verify-email` → `204`: sets the password, confirms the email and ends every
+ * other link (D-054). `400 invalid-token` for an invalid, expired or already used link;
+ * `400 validation` keyed `password`.
+ */
 export interface VerifyEmailRequest {
   /** A GUID, from the `userId` query parameter of the emailed link. */
   readonly userId: string;
   /** Base64url, from the `token` query parameter of the emailed link. */
   readonly token: string;
+  /** 12–128 characters (D-015), sent exactly as typed (never trimmed). */
+  readonly password: string;
 }
 
 /** `POST /api/auth/resend-verification` → always `202`. */

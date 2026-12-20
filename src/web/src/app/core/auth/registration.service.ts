@@ -28,7 +28,10 @@ export class RegistrationService {
     return this.post(AUTH_REGISTER_URL, request);
   }
 
-  /** `204` when verified; `400 invalid-token` for any bad, expired or unknown link. */
+  /**
+   * Sets the password from the emailed link: `204` (doesn't sign in); `400 invalid-token` for any
+   * bad, expired, used or unknown link; `400 validation` for the password.
+   */
   verifyEmail(request: VerifyEmailRequest): Observable<void> {
     return this.post(AUTH_VERIFY_EMAIL_URL, request);
   }

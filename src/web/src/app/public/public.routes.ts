@@ -14,11 +14,15 @@ import { RegisterPage } from './register/register-page';
 import { VerifyEmailPage } from './verify-email/verify-email-page';
 
 const PASSWORD_ICONS: IconSet = { ...SHELL_ICONS, visibility, visibility_off: visibilityOff };
-const REGISTER_ICONS: IconSet = { ...PASSWORD_ICONS, check_circle: checkCircle };
-const STATUS_ICONS: IconSet = {
-  ...SHELL_ICONS,
+/** P-4 shows the password field and the outcome icons. */
+const SET_PASSWORD_ICONS: IconSet = {
+  ...PASSWORD_ICONS,
   check_circle: checkCircle,
   link_off: linkOff,
+};
+const CHECK_EMAIL_ICONS: IconSet = {
+  ...SHELL_ICONS,
+  check_circle: checkCircle,
   mark_email_unread: markEmailUnread,
 };
 
@@ -54,7 +58,7 @@ export const registerRoutes: Routes = [
     component: RegisterPage,
     title: 'Create account',
     canActivate: [guestGuard],
-    providers: [provideIcons(REGISTER_ICONS)],
+    providers: [provideIcons(SHELL_ICONS)],
   },
 ];
 
@@ -64,16 +68,16 @@ export const checkEmailRoutes: Routes = [
     path: '',
     component: CheckEmailPage,
     title: 'Check your inbox',
-    providers: [provideIcons(STATUS_ICONS)],
+    providers: [provideIcons(CHECK_EMAIL_ICONS)],
   },
 ];
 
-/** P-4: reachable signed in or not (B-014 AC 11). */
+/** P-4 "Set your password": reachable signed in or not (B-014 AC 11, D-054). */
 export const verifyEmailRoutes: Routes = [
   {
     path: '',
     component: VerifyEmailPage,
-    title: 'Verify email',
-    providers: [provideIcons(STATUS_ICONS)],
+    title: 'Set your password',
+    providers: [provideIcons(SET_PASSWORD_ICONS)],
   },
 ];

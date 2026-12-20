@@ -22,21 +22,21 @@ import { ResendVerification } from '../resend-verification/resend-verification';
       <h1 tabindex="-1">Check your inbox</h1>
       @if (email; as address) {
         <p class="intro">
-          We've sent an email to <strong class="address">{{ address }}</strong>. Follow the
-          instructions in it to continue.
+          We've sent an email to <strong class="address">{{ address }}</strong>. Follow the link in
+          it to set your password.
         </p>
       } @else {
         <p class="intro">
-          If you've just created an account, we've sent you an email. Follow the instructions in it
-          to continue.
+          If you've just created an account, we've sent you an email. Follow the link in it to set
+          your password.
         </p>
       }
       <p class="help">
-        Verification links expire after 24 hours. Didn't get the email? Check your spam folder, or
-        ask for a new link.
+        The link expires after 24 hours. Didn't get the email? Check your spam folder, or ask for a
+        new link.
       </p>
       <app-resend-verification [email]="email" />
-      <p class="alternate">Already verified? <a routerLink="/login">Sign in</a></p>
+      <p class="alternate">Already set your password? <a routerLink="/login">Sign in</a></p>
     </app-public-layout>
   `,
   styleUrl: './check-email-page.scss',

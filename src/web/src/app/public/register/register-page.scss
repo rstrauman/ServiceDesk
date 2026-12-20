@@ -15,31 +15,9 @@
   }
 }
 
-// The hint row needs room for the start hint and the count, and the password field keeps space
-// below it before the button.
-.password {
-  margin-block-end: var(--sd-sys-space-4);
-}
-
-.length-hint {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sd-sys-space-1);
-
-  // Icon + text + colour (DESIGN_SYSTEM §7, 1.4.1): never colour alone.
-  &.ok {
-    color: var(--sd-sys-success);
-  }
-
-  mat-icon {
-    width: 16px;
-    height: 16px;
-    font-size: 16px;
-  }
-}
-
-.length-count {
-  font-variant-numeric: tabular-nums;
+.password-note {
+  margin: 0 0 var(--sd-sys-space-4);
+  font: var(--sd-sys-type-body-md);
 }
 
 .submit {

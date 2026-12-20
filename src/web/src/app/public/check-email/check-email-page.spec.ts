@@ -80,7 +80,7 @@ describe('P-3 CheckEmailPage (/check-email)', () => {
     expect(TestBed.inject(Title).getTitle()).toBe('Check your inbox · ServiceDesk');
     expect(document.activeElement).toBe(q(root, 'main h1')); // route focus
     expect(text(q(root, '.intro'))).toBe(
-      "We've sent an email to riya@example.com. Follow the instructions in it to continue.",
+      "We've sent an email to riya@example.com. Follow the link in it to set your password.",
     );
     expect(root.querySelector('app-resend-verification input')).toBeNull();
     expect(text(resendButton(root))).toBe('Resend the link');
@@ -90,7 +90,7 @@ describe('P-3 CheckEmailPage (/check-email)', () => {
   it('without state (a refresh or a direct visit): neutral copy, and resend asks for the email', async () => {
     const { harness, root, http } = await open();
     expect(text(q(root, '.intro'))).toBe(
-      "If you've just created an account, we've sent you an email. Follow the instructions in it to continue.",
+      "If you've just created an account, we've sent you an email. Follow the link in it to set your password.",
     );
     const email = q<HTMLInputElement>(root, 'app-resend-verification input');
     expect(email.type).toBe('email');

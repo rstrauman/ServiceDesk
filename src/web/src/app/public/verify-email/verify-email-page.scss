@@ -5,17 +5,40 @@
 @include public-page.alternate-link;
 @include public-page.hero-icon;
 
-.busy {
+.form {
   display: flex;
-  align-items: center;
-  gap: var(--sd-sys-space-3);
-  margin: 0;
-  color: var(--sd-sys-on-surface-muted);
-  font: var(--sd-sys-type-body-md);
+  flex-direction: column;
+  gap: var(--sd-sys-space-1);
 
-  mat-progress-spinner {
-    flex: none;
+  mat-form-field {
+    width: 100%;
   }
+}
+
+// Room for the hint row below the field before the button.
+.password {
+  margin-block-end: var(--sd-sys-space-4);
+}
+
+.length-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sd-sys-space-1);
+
+  // Icon + text + colour (DESIGN_SYSTEM §7, 1.4.1): never colour alone.
+  &.ok {
+    color: var(--sd-sys-success);
+  }
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+.length-count {
+  font-variant-numeric: tabular-nums;
 }
 
 .primary {

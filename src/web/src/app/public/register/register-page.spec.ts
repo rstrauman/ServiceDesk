@@ -20,7 +20,6 @@ import { AUTH_REGISTER_URL } from '../../core/auth/registration.service';
 
 const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
 const BANNER = '.messages .banner';
-const PASSWORD = 'correct horse battery';
 const text = (e: Element | null | undefined) => e?.textContent?.replace(/\s+/g, ' ').trim();
 
 async function open() {
@@ -36,8 +35,6 @@ function q<T extends Element = HTMLElement>(root: ParentNode, selector: string):
 
 const nameInput = (root: HTMLElement) => q<HTMLInputElement>(root, 'input[autocomplete="name"]');
 const emailInput = (root: HTMLElement) => q<HTMLInputElement>(root, 'input[autocomplete="email"]');
-const passwordInput = (root: HTMLElement) =>
-  q<HTMLInputElement>(root, 'input[autocomplete="new-password"]');
 
 function type(input: HTMLInputElement, value: string): void {
   input.value = value;
@@ -47,7 +44,6 @@ function type(input: HTMLInputElement, value: string): void {
 function fill(root: HTMLElement, name = 'Riya Requester', email = 'riya@example.com') {
   type(nameInput(root), name);
   type(emailInput(root), email);
-  type(passwordInput(root), PASSWORD);
 }
 
 /** The messages linked to an input through aria-describedby (hints and errors). */
@@ -82,7 +78,7 @@ describe('P-2 RegisterPage (/register)', () => {
     TestBed.inject(HttpTestingController).verify();
   });
 
-  it('has an h1, title, the three labelled fields with the right autocomplete, and links', async () => {
+  it('has an h1, title, the two labelled fields with the right autocomplete, and links', async () => {
     const { root } = await open();
     expect(text(root.querySelector('main h1'))).toBe('Create account');
     expect(TestBed.inject(Title).getTitle()).toBe('Create account · ServiceDesk');
@@ -96,52 +92,17 @@ describe('P-2 RegisterPage (/register)', () => {
     expect(email.type).toBe('email');
     expect(text(email.labels?.[0])).toContain('Email');
 
-    const password = passwordInput(root);
-    expect(password.type).toBe('password');
-    expect(text(password.labels?.[0])).toContain('Password');
-    expect(password.hasAttribute('maxlength')).toBe(false); // a pasted password is never cut
-    expect(q(root, 'button[aria-label="Show password"]').getAttribute('aria-pressed')).toBe(
-      'false',
-    );
+    // No password here: it is set on the emailed link (D-054).
+    expect(
+      root.querySelector('input[type="password"], input[autocomplete*="password"]'),
+    ).toBeNull();
+    expect(root.querySelector('button[aria-label="Show password"]')).toBeNull();
+    expect(text(q(root, '.password-note'))).toBe("We'll email you a link to set your password.");
 
     expect(text(q(root, 'button[type="submit"]'))).toBe('Create account');
     const signIn = q<HTMLAnchorElement>(root, '.alternate a');
     expect(text(q(root, '.alternate'))).toBe('Already have an account? Sign in');
     expect(signIn.getAttribute('href')).toBe('/login');
-  });
-
-  it('shows a live length hint with a count, announced only when validity changes', async () => {
-    const { harness, root } = await open();
-    const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
-    const password = passwordInput(root);
-    expect(describedBy(password)).toContain('12–128 characters');
-    expect(text(q(root, '.length-count'))).toBe('0 characters, length not OK yet');
-    expect(describedBy(password)).toContain('0 characters');
-
-    type(password, 'short');
-    await harness.fixture.whenStable();
-    expect(text(q(root, '.length-count'))).toBe('5 characters, length not OK yet');
-    expect(describedBy(password)).toContain('5 characters');
-    type(password, 'still short');
-    await harness.fixture.whenStable();
-    expect(announce).not.toHaveBeenCalled(); // no announcement per keystroke
-
-    type(password, 'twelve chars');
-    await harness.fixture.whenStable();
-    expect(text(q(root, '.length-count'))).toBe('12 characters, length OK'); // not by icon and colour alone
-    expect(describedBy(password)).toContain('12 characters');
-    expect(q(root, '.length-hint').classList).toContain('ok');
-    expect(q(root, '.length-hint mat-icon').getAttribute('svgIcon')).toBe('check_circle');
-    expect(announce).toHaveBeenCalledExactlyOnceWith('Password length is OK.', 'polite');
-
-    type(password, 'twelve chars and more');
-    await harness.fixture.whenStable();
-    expect(announce).toHaveBeenCalledTimes(1); // still valid: nothing new
-
-    type(password, 'x'.repeat(129));
-    await harness.fixture.whenStable();
-    expect(announce).toHaveBeenLastCalledWith('Password must be 12 to 128 characters.', 'polite');
-    expect(announce).toHaveBeenCalledTimes(2);
   });
 
   it('validates like the server and focuses the first invalid field instead of submitting', async () => {
@@ -152,7 +113,6 @@ describe('P-2 RegisterPage (/register)', () => {
     expect(document.activeElement).toBe(nameInput(root));
     expect(describedBy(nameInput(root))).toContain('Enter your name.');
     expect(describedBy(emailInput(root))).toContain('Enter your email address.');
-    expect(describedBy(passwordInput(root))).toContain('Enter a password of 12–128 characters.');
 
     // Display name: 1–100 after trimming.
     type(nameInput(root), '   ');
@@ -176,22 +136,6 @@ describe('P-2 RegisterPage (/register)', () => {
     expect(describedBy(emailInput(root))).toContain('Use 256 characters or fewer.');
     type(emailInput(root), 'riya@example.com');
 
-    // Password: 12–128 (D-015), with the count in the message.
-    type(passwordInput(root), 'x'.repeat(11));
-    await harness.fixture.whenStable();
-    expect(describedBy(passwordInput(root))).toContain('Use at least 12 characters (you have 11).');
-    type(passwordInput(root), 'x'.repeat(129));
-    await harness.fixture.whenStable();
-    expect(describedBy(passwordInput(root))).toContain(
-      'Use 128 characters or fewer (you have 129).',
-    );
-
-    q<HTMLButtonElement>(root, 'button[type="submit"]').click();
-    await harness.fixture.whenStable();
-    expect(document.activeElement).toBe(passwordInput(root));
-    http.expectNone(AUTH_REGISTER_URL);
-
-    type(passwordInput(root), 'x'.repeat(128));
     q<HTMLButtonElement>(root, 'button[type="submit"]').click();
     http.expectOne(AUTH_REGISTER_URL).flush(null, { status: 202, statusText: 'Accepted' });
     await harness.fixture.whenStable();
@@ -215,11 +159,7 @@ describe('P-2 RegisterPage (/register)', () => {
 
     const req = http.expectOne(AUTH_REGISTER_URL); // exactly one
     expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({
-      displayName: 'Riya Requester',
-      email: 'riya@example.com',
-      password: PASSWORD,
-    });
+    expect(req.request.body).toEqual({ displayName: 'Riya Requester', email: 'riya@example.com' });
     req.flush(null, { status: 202, statusText: 'Accepted' });
     await harness.fixture.whenStable();
 
@@ -238,15 +178,15 @@ describe('P-2 RegisterPage (/register)', () => {
       {
         status: 400,
         code: 'validation',
-        errors: { Email: ['Enter a valid email address.'], password: ['Too short.'] },
+        errors: { Email: ['Enter a valid email address.'], displayName: ['Too long.'] },
       },
       400,
     );
     expect(root.querySelector(BANNER)).toBeNull();
-    expect(document.activeElement).toBe(emailInput(root));
+    expect(document.activeElement).toBe(nameInput(root)); // the first in form order
+    expect(describedBy(nameInput(root))).toContain('Too long.');
     expect(emailInput(root).getAttribute('aria-invalid')).toBe('true');
     expect(describedBy(emailInput(root))).toContain('Enter a valid email address.');
-    expect(describedBy(passwordInput(root))).toContain('Too short.');
 
     // An edit clears the server message.
     type(emailInput(root), 'riya2@example.com');

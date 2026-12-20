@@ -71,67 +71,7 @@
       }
     </mat-form-field>
 
-    <mat-form-field appearance="outline" class="password">
-      <mat-label>Password</mat-label>
-      <input
-        #passwordInput
-        matInput
-        [type]="showPassword() ? 'text' : 'password'"
-        formControlName="password"
-        autocomplete="new-password"
-        autocapitalize="none"
-        spellcheck="false"
-        required
-      />
-      <!-- WCAG 3.3.8 (DESIGN_SYSTEM §7): a "show password" toggle; paste is never blocked, and
-           there is no maxlength attribute, which would cut a pasted password short silently. -->
-      <button
-        matIconButton
-        matSuffix
-        type="button"
-        class="reveal"
-        aria-label="Show password"
-        matTooltip="Show password"
-        [attr.aria-pressed]="showPassword()"
-        (click)="togglePassword()"
-      >
-        <mat-icon [svgIcon]="showPassword() ? 'visibility_off' : 'visibility'" aria-hidden="true" />
-      </button>
-      <!-- Live length hint (SCREENS §3.1). Not a live region: the valid/invalid change is
-           announced through LiveAnnouncer instead of every keystroke. -->
-      <mat-hint class="length-hint" [class.ok]="passwordLengthOk()">
-        @if (passwordLengthOk()) {
-          <mat-icon svgIcon="check_circle" aria-hidden="true" />
-        }
-        {{ limits.PASSWORD_MIN }}–{{ limits.PASSWORD_MAX }} characters
-      </mat-hint>
-      <mat-hint align="end" class="length-count">
-        {{ passwordLength() === 1 ? '1 character' : passwordLength() + ' characters'
-        }}<span class="sd-visually-hidden">{{
-          passwordLengthOk() ? ', length OK' : ', length not OK yet'
-        }}</span>
-      </mat-hint>
-      @if (serverError('password'); as message) {
-        <mat-error>{{ message }}</mat-error>
-      } @else if (form.controls.password.hasError('required')) {
-        <mat-error
-          >Enter a password of {{ limits.PASSWORD_MIN }}–{{
-            limits.PASSWORD_MAX
-          }}
-          characters.</mat-error
-        >
-      } @else if (form.controls.password.hasError('minlength')) {
-        <mat-error
-          >Use at least {{ limits.PASSWORD_MIN }} characters (you have
-          {{ passwordLength() }}).</mat-error
-        >
-      } @else if (form.controls.password.hasError('maxlength')) {
-        <mat-error
-          >Use {{ limits.PASSWORD_MAX }} characters or fewer (you have
-          {{ passwordLength() }}).</mat-error
-        >
-      }
-    </mat-form-field>
+    <p class="password-note">We'll email you a link to set your password.</p>
 
     <!-- Not `disabled` while blocked: it keeps focus and its filled colours (muted), and
          aria-disabled tells assistive tech it does nothing right now. -->

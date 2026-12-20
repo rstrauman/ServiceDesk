@@ -106,7 +106,7 @@
         {{ limits.PASSWORD_MIN }}–{{ limits.PASSWORD_MAX }} characters
       </mat-hint>
       <mat-hint align="end" class="length-count">
-        {{ passwordLength() }}<span class="sd-visually-hidden"> characters entered</span>
+        {{ passwordLength() === 1 ? '1 character' : passwordLength() + ' characters' }}
       </mat-hint>
       @if (serverError('password'); as message) {
         <mat-error>{{ message }}</mat-error>

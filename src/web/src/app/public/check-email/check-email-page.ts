@@ -9,8 +9,9 @@ import { ResendVerification } from '../resend-verification/resend-verification';
  * verified or unverified email), so it reveals nothing about the account.
  *
  * The email comes only from the navigation's router state (P-2 sets it), never from the URL.
- * After a refresh, or when opened directly, there is none: the copy stays neutral and resending
- * asks for the address.
+ * Router state lives in the history entry (`history.state`), so a reload of that same entry still
+ * has it; opened directly, from a bookmark or in a new tab there is none, and then the copy stays
+ * neutral and resending asks for the address.
  */
 @Component({
   selector: 'app-check-email-page',

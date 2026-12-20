@@ -114,18 +114,21 @@ describe('P-2 RegisterPage (/register)', () => {
     const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce');
     const password = passwordInput(root);
     expect(describedBy(password)).toContain('12–128 characters');
-    expect(describedBy(password)).toContain('0 characters entered');
+    expect(text(q(root, '.length-count'))).toBe('0 characters');
+    expect(describedBy(password)).toContain('0 characters');
 
     type(password, 'short');
     await harness.fixture.whenStable();
-    expect(describedBy(password)).toContain('5 characters entered');
+    expect(text(q(root, '.length-count'))).toBe('5 characters');
+    expect(describedBy(password)).toContain('5 characters');
     type(password, 'still short');
     await harness.fixture.whenStable();
     expect(announce).not.toHaveBeenCalled(); // no announcement per keystroke
 
     type(password, 'twelve chars');
     await harness.fixture.whenStable();
-    expect(describedBy(password)).toContain('12 characters entered');
+    expect(text(q(root, '.length-count'))).toBe('12 characters');
+    expect(describedBy(password)).toContain('12 characters');
     expect(q(root, '.length-hint').classList).toContain('ok');
     expect(q(root, '.length-hint mat-icon').getAttribute('svgIcon')).toBe('check_circle');
     expect(announce).toHaveBeenCalledExactlyOnceWith('Password length is OK.', 'polite');

@@ -154,7 +154,6 @@ export interface components {
         };
         RegisterRequest: {
             email: string;
-            password: string;
             displayName: string;
         };
         ResendVerificationRequest: {
@@ -165,6 +164,7 @@ export interface components {
         VerifyEmailRequest: {
             userId: string;
             token: string;
+            password: string;
         };
     };
     responses: never;
@@ -292,7 +292,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
                 };
             };
             /** @description Too Many Requests */

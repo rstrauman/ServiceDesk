@@ -44,7 +44,20 @@ internal sealed partial class EmailQueue(IEmailStore store, EmailSignal signal, 
         if (AuthEmailLimit.CappedKinds.Contains(email.Kind))
         {
             var since = time.GetUtcNow().UtcDateTime - AuthEmailLimit.Window;
-            if (!await store.AddWithinLimitAsync(message, AuthEmailLimit.CappedTemplates, AuthEmailLimit.MaxPerWindow, since, cancellationToken))
+            bool added;
+            try
+            {
+                added = await store.AddWithinLimitAsync(message, AuthEmailLimit.CappedTemplates, AuthEmailLimit.MaxPerWindow, since, cancellationToken);
+            }
+            catch (TimeoutException)
+            {
+                // The per-address lock wasn't granted (a flood on one address): treated as capped, so the caller's
+                // response stays the same.
+                LogLockTimeout(_logger, email.Kind);
+                return;
+            }
+
+            if (!added)
             {
                 LogCapped(_logger, email.Kind, AuthEmailLimit.MaxPerWindow);
                 return;
@@ -60,6 +73,9 @@ internal sealed partial class EmailQueue(IEmailStore store, EmailSignal signal, 
 
     [LoggerMessage(1, LogLevel.Information, "A {Kind} email was not queued: its recipient already has {Limit} self-service auth emails in the last hour (D-055).")]
     private static partial void LogCapped(ILogger logger, AuthEmailKind kind, int limit);
+
+    [LoggerMessage(2, LogLevel.Warning, "A {Kind} email was not queued: the per-address limit lock timed out (D-055).")]
+    private static partial void LogLockTimeout(ILogger logger, AuthEmailKind kind);
 
     /// <summary>Queues the drafts for <paramref name="sourceEventId"/>; drafts already queued for that event are skipped silently.</summary>
     /// <returns>How many emails were queued.</returns>

@@ -8,14 +8,16 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using ServiceDesk.IntegrationTests.Http;
 using ServiceDesk.IntegrationTests.Outbox;
+using ServiceDesk.Notifications.Contracts;
 using ServiceDesk.SharedKernel.Http;
 
 namespace ServiceDesk.IntegrationTests.Identity;
 
 /// <summary>
 /// B-014 backend AC 1–8 (API_CONTRACTS §2 <c>register</c>, <c>verify-email</c>, <c>resend-verification</c>;
-/// SECURITY §2.1, §2.2, §5; WORKFLOWS §5; D-054) through HTTP on the real Program and a migrated test database.
-/// Email jobs are off in tests, so every queued email stays in <c>notifications.EmailMessages</c> with its bodies.
+/// SECURITY §2.1, §2.2, §5; WORKFLOWS §5; D-054: no password at registration, it is set on the emailed link; D-055)
+/// through HTTP on the real Program and a migrated test database. Email jobs are off in tests, so every queued email
+/// stays in <c>notifications.EmailMessages</c> with its bodies.
 /// </summary>
 [Collection(IdentityCollectionDefinition.Name)]
 public sealed partial class RegistrationEndpointsTests(IdentityDatabase database) : IAsyncLifetime
@@ -30,26 +32,31 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    // --- AC 1: register ---------------------------------------------------------------------------------------------
+    // --- AC 1: register -----------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task B014_a_new_email_creates_an_unconfirmed_active_consumer_requester_and_queues_VerifyEmail()
+    public async Task D054_a_new_email_creates_a_passwordless_unconfirmed_active_consumer_requester_and_queues_VerifyEmail()
     {
-        await using var host = new AuthHostFactory(database);
+        var calls = new HasherCalls();
+        await using var host = new AuthHostFactory(database, hasherCalls: calls);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
-        using var response = await RegisterAsync(browser, "  new@example.test ", _password, "  Ada Lovelace  ");
+        // A password sent anyway is not part of the contract: it is ignored, never hashed, never stored.
+        using var response = await browser.PostAsync("/api/auth/register", new { email = "  new@example.test ", displayName = "  Ada Lovelace  ", password = _password });
 
         await AssertAcceptedAsync(response);
         Assert.DoesNotContain(Browser.SetCookies(response), c => c.Name == Browser.SessionCookie);
         var user = Assert.Single(await database.ColumnAsync(
             """
             SELECT CONCAT(Email, '|', DisplayName, '|', Kind, '|', COALESCE(CAST(OrganizationId AS varchar(10)), '-'), '|',
-                EmailConfirmed, '|', IsActive, '|', LockoutEnabled, '|', IIF(PasswordHash IS NULL, 'no-hash', 'hash'))
+                EmailConfirmed, '|', IsActive, '|', LockoutEnabled, '|', IIF(PasswordHash IS NULL, 'no-hash', 'hash'), '|',
+                IIF(LEN(SecurityStamp) > 0, 'stamp', 'no-stamp'))
             FROM [identity].Users
             """));
-        Assert.Equal("new@example.test|Ada Lovelace|Requester|-|0|1|1|hash", user);
+        Assert.Equal("new@example.test|Ada Lovelace|Requester|-|0|1|1|no-hash|stamp", user);
         Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].UserRoles"));
+        Assert.Empty(calls.Hashed);
+        Assert.Empty(calls.Verified);
 
         var email = Assert.Single(await EmailsAsync());
         Assert.Equal(("VerifyEmail", "new@example.test", true), (email.Template, email.ToAddress, email.ContainsSecret));
@@ -60,44 +67,42 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
     }
 
     [Fact]
-    public async Task B014_every_register_path_gives_the_same_response_hashes_once_and_queues_exactly_one_email()
+    public async Task B014_every_register_path_gives_the_same_response_hashes_nothing_and_queues_exactly_one_email()
     {
         var verifiedHash = Hash(_password);
         var verified = await database.InsertUserAsync("verified@example.test", kind: "Requester", displayName: "Verified Name", passwordHash: verifiedHash);
-        var unverifiedHash = Hash(_password);
-        var unverified = await database.InsertUserAsync(
-            "pending@example.test", kind: "Requester", displayName: "Pending Name", passwordHash: unverifiedHash, emailConfirmed: false);
+        var unverified = await database.InsertUserAsync("pending@example.test", kind: "Requester", displayName: "Pending Name", emailConfirmed: false);
+        var gone = await database.InsertUserAsync("gone@example.test", kind: "Requester", displayName: "Gone Name", emailConfirmed: false, isActive: false);
+        var unverifiedStamp = await StampAsync(unverified);
         var calls = new HasherCalls();
         await using var host = new AuthHostFactory(database, hasherCalls: calls);
 
         var fingerprints = new List<string>();
-        foreach (var address in new[] { "new@example.test", "verified@example.test", "pending@example.test" })
+        foreach (var address in new[] { "new@example.test", "verified@example.test", "pending@example.test", "gone@example.test" })
         {
             var browser = await new Browser(host.CreateRawClient()).StartAsync();
             var emailsBefore = (await EmailsAsync()).Count;
-            var hashesBefore = calls.Hashed.Count;
 
-            using var response = await RegisterAsync(browser, address, _otherPassword, "Typed Name");
+            using var response = await RegisterAsync(browser, address, "Typed Name");
 
             await AssertAcceptedAsync(response);
             fingerprints.Add(Fingerprint(response));
-            Assert.Equal(hashesBefore + 1, calls.Hashed.Count);
             Assert.Equal(emailsBefore + 1, (await EmailsAsync()).Count);
         }
 
         Assert.Single(fingerprints.Distinct(StringComparer.Ordinal));
-        Assert.Equal([_otherPassword.Length, _otherPassword.Length, _otherPassword.Length], calls.Hashed);
+        Assert.Empty(calls.Hashed);
         Assert.Empty(calls.Verified);
         Assert.Equal(
-            ["VerifyEmail new@example.test", "AccountAlreadyExists verified@example.test", "VerifyEmail pending@example.test"],
+            ["VerifyEmail new@example.test", "AccountAlreadyExists verified@example.test", "VerifyEmail pending@example.test", "AccountAlreadyExists gone@example.test"],
             (await EmailsAsync()).Select(e => $"{e.Template} {e.ToAddress}"));
 
-        // A verified account is untouched; an unverified one takes the newest registration (D-054 amended).
+        // Verified and deactivated accounts are untouched. The unverified one takes the newest display name only: no
+        // password, and the same security stamp, so earlier links keep working (D-054).
         Assert.Equal($"{verifiedHash}|Verified Name|1", await UserStateAsync(verified));
-        var replaced = (await UserStateAsync(unverified)).Split('|');
-        Assert.NotEqual(unverifiedHash, replaced[0]);
-        Assert.Equal(["Typed Name", "0"], replaced[1..]);
-        Assert.Equal(3, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users"));
+        Assert.Equal("|Gone Name|0", await UserStateAsync(gone));
+        Assert.Equal("|Typed Name|0", await UserStateAsync(unverified));
+        Assert.Equal(unverifiedStamp, await StampAsync(unverified));
     }
 
     [Fact]
@@ -107,7 +112,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
-        using var response = await RegisterAsync(browser, "VERIFIED@example.TEST", _password, "Someone");
+        using var response = await RegisterAsync(browser, "VERIFIED@example.TEST", "Someone");
 
         await AssertAcceptedAsync(response);
         Assert.Equal(["AccountAlreadyExists Verified@Example.test"], (await EmailsAsync()).Select(e => $"{e.Template} {e.ToAddress}"));
@@ -115,66 +120,31 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
     }
 
     [Fact]
-    public async Task B014_a_deactivated_account_gets_AccountAlreadyExists_and_no_token_even_when_unverified()
-    {
-        await database.InsertUserAsync("gone@example.test", kind: "Requester", isActive: false, emailConfirmed: false, passwordHash: Hash(_password));
-        var calls = new HasherCalls();
-        await using var host = new AuthHostFactory(database, hasherCalls: calls);
-        var browser = await new Browser(host.CreateRawClient()).StartAsync();
-
-        using var response = await RegisterAsync(browser, "gone@example.test", _password, "Someone");
-
-        await AssertAcceptedAsync(response);
-        Assert.Equal(["AccountAlreadyExists"], (await EmailsAsync()).Select(e => e.Template));
-        Assert.Equal([_password.Length], calls.Hashed);
-    }
-
-    [Fact]
-    public async Task D054_the_newest_registration_of_an_unverified_email_wins_and_only_its_link_works()
+    public async Task D054_registering_again_while_unverified_updates_the_name_and_every_link_stays_valid_until_one_is_used()
     {
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
-        using (var first = await RegisterAsync(browser, "ada@example.test", _password, "Ada"))
-        {
-            await AssertAcceptedAsync(first);
-        }
-
-        var id = await UserIdAsync("ada@example.test");
-        var stampBefore = await database.ScalarAsync<string>("SELECT SecurityStamp FROM [identity].Users WHERE Id = @id", ("@id", id));
-
-        using (var second = await RegisterAsync(browser, "ada@example.test", _otherPassword, "Ada Byron"))
-        {
-            await AssertAcceptedAsync(second);
-        }
+        var first = await RegisterAndGetLinkAsync(browser, "ada@example.test", "Ada");
+        var second = await RegisterAndGetLinkAsync(browser, "ada@example.test", "Ada Byron");
 
         Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users"));
         Assert.Equal("Ada Byron", await database.ScalarAsync<string>("SELECT DisplayName FROM [identity].Users"));
-        Assert.NotEqual(stampBefore, await database.ScalarAsync<string>("SELECT SecurityStamp FROM [identity].Users WHERE Id = @id", ("@id", id)));
-        var emails = await EmailsAsync();
-        Assert.Equal(["VerifyEmail", "VerifyEmail"], emails.Select(e => e.Template));
-        var older = VerificationLink(emails[0]);
-        var newer = VerificationLink(emails[1]);
+        Assert.NotEqual(first.Token, second.Token);
 
-        // The older link stopped working when the stamp rotated; the newer one works.
-        using (var stale = await VerifyAsync(browser, older.UserId.ToString(), older.Token))
-        {
-            await ProblemAssert.IsProblemAsync(stale, HttpStatusCode.BadRequest, "invalid-token");
-        }
-
-        using (var verify = await VerifyAsync(browser, newer.UserId.ToString(), newer.Token))
+        // The older link still works; using it uses up every link.
+        using (var verify = await VerifyAsync(browser, first))
         {
             Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
         }
 
-        // The newest password signs in; the first registration's no longer does.
-        using (var old = await browser.LoginAsync("ada@example.test", _password))
+        using (var other = await VerifyAsync(browser, second, _otherPassword))
         {
-            await ProblemAssert.IsProblemAsync(old, HttpStatusCode.Unauthorized, "invalid-credentials");
+            await ProblemAssert.IsProblemAsync(other, HttpStatusCode.BadRequest, "invalid-token");
         }
 
-        using var right = await browser.LoginAsync("ada@example.test", _otherPassword);
-        Assert.Equal(HttpStatusCode.OK, right.StatusCode);
-        Assert.Equal("Ada Byron", (await JsonAsync(right))["displayName"]!.GetValue<string>());
+        using var login = await browser.LoginAsync("ada@example.test", _password);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+        Assert.Equal("Ada Byron", (await JsonAsync(login))["displayName"]!.GetValue<string>());
     }
 
     [Fact]
@@ -183,18 +153,20 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
         var link = await RegisterAndGetLinkAsync(browser, "ada@example.test");
-        using (var verify = await VerifyAsync(browser, link.UserId.ToString(), link.Token))
+        using (var verify = await VerifyAsync(browser, link))
         {
             Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
         }
 
         var before = await UserStateAsync(link.UserId);
-        using (var again = await RegisterAsync(browser, "ada@example.test", _otherPassword, "Mallory"))
+        var stamp = await StampAsync(link.UserId);
+        using (var again = await RegisterAsync(browser, "ada@example.test", "Mallory"))
         {
             await AssertAcceptedAsync(again);
         }
 
         Assert.Equal(before, await UserStateAsync(link.UserId));
+        Assert.Equal(stamp, await StampAsync(link.UserId));
         Assert.Equal("AccountAlreadyExists", (await EmailsAsync())[^1].Template);
         using var login = await browser.LoginAsync("ada@example.test", _password);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
@@ -206,22 +178,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         const int burst = 12;
         var calls = new HasherCalls();
         await using var host = new AuthHostFactory(database, new() { ["RateLimiting:auth-email:PermitLimit"] = "1000" }, hasherCalls: calls);
-        var browsers = new List<Browser>();
-        for (var i = 0; i < burst; i++)
-        {
-            browsers.Add(await new Browser(host.CreateRawClient()).StartAsync());
-        }
-
-        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var requests = browsers.Select(b => Task.Run(
-            async () =>
-            {
-                await start.Task;
-                return await RegisterAsync(b, "burst@example.test", _password, "Burst");
-            },
-            Ct)).ToList();
-        start.SetResult();
-        var responses = await Task.WhenAll(requests);
+        var responses = await BurstAsync(host, burst, (b, i) => RegisterAsync(b, "burst@example.test", "Burst"));
 
         try
         {
@@ -232,18 +189,43 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         }
         finally
         {
-            foreach (var response in responses)
-            {
-                response.Dispose();
-            }
+            DisposeAll(responses);
         }
 
         Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users"));
-        Assert.Equal(burst, calls.Hashed.Count);
+        Assert.Empty(calls.Hashed);
         var emails = await EmailsAsync();
         Assert.Equal(3, emails.Count); // Every request handed over one email; D-055 queued exactly 3 of them.
         Assert.All(emails, e => Assert.Equal(("VerifyEmail", "burst@example.test"), (e.Template, e.ToAddress)));
         Assert.Equal(burst - 3, host.Logs.Entries.Count(e => e.Message.Contains("email was not queued", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task D054_a_parallel_burst_re_registering_an_unverified_email_never_500s_and_never_touches_the_stamp()
+    {
+        const int burst = 12;
+        var id = await database.InsertUserAsync("pending@example.test", kind: "Requester", emailConfirmed: false);
+        var stamp = await StampAsync(id);
+        await using var host = new AuthHostFactory(database, new() { ["RateLimiting:auth-email:PermitLimit"] = "1000" });
+        var responses = await BurstAsync(host, burst, (b, i) => RegisterAsync(b, "pending@example.test", $"Burst {i:D2}"));
+
+        try
+        {
+            foreach (var response in responses)
+            {
+                await AssertAcceptedAsync(response);
+            }
+        }
+        finally
+        {
+            DisposeAll(responses);
+        }
+
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users"));
+        Assert.Matches("^Burst [0-9]{2}$", await database.ScalarAsync<string>("SELECT DisplayName FROM [identity].Users"));
+        Assert.Equal(stamp, await StampAsync(id));
+        Assert.Equal("|0", await database.ScalarAsync<string>("SELECT CONCAT(PasswordHash, '|', EmailConfirmed) FROM [identity].Users"));
+        Assert.Equal(3, (await EmailsAsync()).Count);
     }
 
     // The two ways a concurrent registration can lose, forced deterministically: another request commits the same
@@ -253,10 +235,9 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
     [InlineData("INSERT", 1)]
     public async Task B014_losing_a_registration_race_is_treated_as_an_existing_email(string command, int occurrence)
     {
-        var calls = new HasherCalls();
         var commands = new DbCommandLog();
         var seen = 0;
-        await using var host = new AuthHostFactory(database, hasherCalls: calls, commands: commands);
+        await using var host = new AuthHostFactory(database, commands: commands);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
         // Armed only now, so start-up reads (e.g. the Data Protection key ring) don't count.
@@ -264,57 +245,25 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         {
             if (description.StartsWith(command, StringComparison.Ordinal) && Interlocked.Increment(ref seen) == occurrence)
             {
-                await database.InsertUserAsync("race@example.test", kind: "Requester", displayName: "Winner", emailConfirmed: false, passwordHash: Hash(_password));
+                await database.InsertUserAsync("race@example.test", kind: "Requester", displayName: "Winner", emailConfirmed: false);
             }
         });
 
-        using var response = await RegisterAsync(browser, "race@example.test", _otherPassword, "Loser");
+        using var response = await RegisterAsync(browser, "race@example.test", "Loser");
 
         await AssertAcceptedAsync(response);
         Assert.True(seen >= occurrence, $"The {command} hook never ran.");
-        Assert.Equal([_otherPassword.Length], calls.Hashed);
-        // The winner is unverified, so the loser, being the newest registration, replaces it (D-054 amended).
         Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users"));
-        Assert.Equal("Loser", await database.ScalarAsync<string>("SELECT DisplayName FROM [identity].Users"));
+        Assert.Equal("Loser", await database.ScalarAsync<string>("SELECT DisplayName FROM [identity].Users")); // Newest name.
         var email = Assert.Single(await EmailsAsync());
         Assert.Equal("VerifyEmail", email.Template);
-        var link = VerificationLink(email);
-        using (var verify = await VerifyAsync(browser, link.UserId.ToString(), link.Token))
+        using (var verify = await VerifyAsync(browser, VerificationLink(email)))
         {
             Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
         }
 
-        using var login = await browser.LoginAsync("race@example.test", _otherPassword);
+        using var login = await browser.LoginAsync("race@example.test", _password);
         Assert.Equal(HttpStatusCode.OK, login.StatusCode);
-    }
-
-    [Theory]
-    [InlineData(11, false)]
-    [InlineData(12, true)]
-    [InlineData(128, true)]
-    [InlineData(129, false)]
-    [InlineData(100_000, false)]
-    public async Task D015_register_accepts_passwords_of_12_to_128_characters_and_never_hashes_others(int length, bool accepted)
-    {
-        var calls = new HasherCalls();
-        await using var host = new AuthHostFactory(database, hasherCalls: calls);
-        var browser = await new Browser(host.CreateRawClient()).StartAsync();
-
-        using var response = await RegisterAsync(browser, "ada@example.test", new string('p', length), "Ada");
-
-        if (accepted)
-        {
-            await AssertAcceptedAsync(response);
-            Assert.Equal([length], calls.Hashed);
-            return;
-        }
-
-        var problem = await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "validation");
-        Assert.Equal(["password"], ErrorKeys(problem));
-        Assert.Empty(calls.Hashed);
-        Assert.Empty(calls.Verified);
-        Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users"));
-        Assert.Empty(await EmailsAsync());
     }
 
     [Theory]
@@ -329,7 +278,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
-        using var response = await RegisterAsync(browser, "ada@example.test", _password, displayName);
+        using var response = await RegisterAsync(browser, "ada@example.test", displayName);
 
         if (accepted)
         {
@@ -362,7 +311,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
-        using var response = await RegisterAsync(browser, email, _password, "Ada");
+        using var response = await RegisterAsync(browser, email, "Ada");
 
         var problem = await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "validation");
         Assert.Equal(["email"], ErrorKeys(problem));
@@ -376,7 +325,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
-        using var response = await RegisterAsync(browser, email, _password, "Ada");
+        using var response = await RegisterAsync(browser, email, "Ada");
 
         await AssertAcceptedAsync(response);
     }
@@ -390,7 +339,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         using var response = await browser.PostAsync("/api/auth/register", new { });
 
         var problem = await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "validation");
-        Assert.Equal(["displayName", "email", "password"], ErrorKeys(problem));
+        Assert.Equal(["displayName", "email"], ErrorKeys(problem));
     }
 
     [Fact]
@@ -399,7 +348,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
-        using var response = await browser.SendAsync(HttpMethod.Post, "/api/auth/register", new { email = "ada@example.test", password = _password, displayName = "Ada" });
+        using var response = await browser.SendAsync(HttpMethod.Post, "/api/auth/register", new { email = "ada@example.test", displayName = "Ada" });
 
         await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "antiforgery-failed");
         Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users"));
@@ -419,7 +368,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
 
         var session = browser.Session;
 
-        using var response = await RegisterAsync(browser, "new@example.test", _password, "New");
+        using var response = await RegisterAsync(browser, "new@example.test", "New");
 
         await AssertAcceptedAsync(response);
         Assert.DoesNotContain(Browser.SetCookies(response), c => c.Name == Browser.SessionCookie);
@@ -428,31 +377,30 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         Assert.Equal("agent@example.test", (await JsonAsync(me))["email"]!.GetValue<string>());
     }
 
-    // --- AC 2, 3: verify-email --------------------------------------------------------------------------------------
+    // --- AC 2, 3: verify-email sets the password -------------------------------------------------------------------
 
     [Fact]
-    public async Task B014_an_unverified_requester_cannot_sign_in_until_the_link_is_used_and_verifying_signs_no_one_in()
+    public async Task D054_the_link_sets_the_password_confirms_the_email_and_signs_no_one_in()
     {
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
-        using (var register = await RegisterAsync(browser, "ada@example.test", _password, "Ada"))
-        {
-            await AssertAcceptedAsync(register);
-        }
+        var link = await RegisterAndGetLinkAsync(browser, "ada@example.test");
+        var stamp = await StampAsync(link.UserId);
 
         using (var before = await browser.LoginAsync("ada@example.test", _password))
         {
             await ProblemAssert.IsProblemAsync(before, HttpStatusCode.Unauthorized, "invalid-credentials");
         }
 
-        var link = VerificationLink(Assert.Single(await EmailsAsync()));
-        using (var verify = await VerifyAsync(browser, link.UserId.ToString(), link.Token))
+        using (var verify = await VerifyAsync(browser, link))
         {
             Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
+            Assert.Empty(await verify.Content.ReadAsByteArrayAsync(Ct));
             Assert.DoesNotContain(Browser.SetCookies(verify), c => c.Name == Browser.SessionCookie);
         }
 
         Assert.True(await database.ScalarAsync<bool>("SELECT EmailConfirmed FROM [identity].Users"));
+        Assert.NotEqual(stamp, await StampAsync(link.UserId)); // Rotated: the link is used up.
         using (var me = await browser.GetAsync("/api/auth/me"))
         {
             await ProblemAssert.IsProblemAsync(me, HttpStatusCode.Unauthorized, "unauthenticated");
@@ -463,17 +411,98 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
     }
 
     [Fact]
-    public async Task B014_a_valid_link_used_again_after_confirmation_is_still_204()
+    public async Task D054_a_link_works_once_the_second_use_is_invalid_token_and_changes_nothing()
     {
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
         var link = await RegisterAndGetLinkAsync(browser, "ada@example.test");
-
-        for (var attempt = 0; attempt < 2; attempt++)
+        using (var first = await VerifyAsync(browser, link))
         {
-            using var verify = await VerifyAsync(browser, link.UserId.ToString(), link.Token);
+            Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
+        }
+
+        var state = await UserStateAsync(link.UserId);
+
+        using (var second = await VerifyAsync(browser, link, _otherPassword))
+        {
+            await ProblemAssert.IsProblemAsync(second, HttpStatusCode.BadRequest, "invalid-token");
+        }
+
+        Assert.Equal(state, await UserStateAsync(link.UserId));
+        using var login = await browser.LoginAsync("ada@example.test", _otherPassword);
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task D054_parallel_uses_of_one_link_give_exactly_one_204_and_never_a_500()
+    {
+        const int burst = 8;
+        await using var host = new AuthHostFactory(database, new() { ["RateLimiting:auth-token:PermitLimit"] = "1000" });
+        var browser = await new Browser(host.CreateRawClient()).StartAsync();
+        var link = await RegisterAndGetLinkAsync(browser, "ada@example.test");
+
+        var responses = await BurstAsync(host, burst, (b, i) => VerifyAsync(b, link, $"Parallel-Password-{i:D2}"));
+
+        string winner;
+        try
+        {
+            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.NoContent);
+            foreach (var response in responses.Where(r => r.StatusCode != HttpStatusCode.NoContent))
+            {
+                await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "invalid-token");
+            }
+
+            winner = $"Parallel-Password-{Array.FindIndex(responses, r => r.StatusCode == HttpStatusCode.NoContent):D2}";
+        }
+        finally
+        {
+            DisposeAll(responses);
+        }
+
+        // The stored password is the winner's.
+        using var login = await browser.LoginAsync("ada@example.test", winner);
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+    }
+
+    [Fact]
+    public async Task D054_scenario_an_attacker_registers_the_victims_address_and_the_victim_sets_the_password()
+    {
+        await using var host = new AuthHostFactory(database);
+        var attacker = await new Browser(host.CreateRawClient()).StartAsync();
+        var victim = await new Browser(host.CreateRawClient()).StartAsync();
+
+        // The attacker registers the victim's address, twice, and can choose no password at all.
+        using (var first = await RegisterAsync(attacker, "victim@example.test", "Attacker"))
+        {
+            await AssertAcceptedAsync(first);
+        }
+
+        using (var second = await attacker.PostAsync("/api/auth/register", new { email = "victim@example.test", displayName = "Attacker 2", password = _otherPassword }))
+        {
+            await AssertAcceptedAsync(second);
+        }
+
+        // The links go to the victim's inbox. The victim uses the older one with their own password.
+        var links = (await EmailsAsync()).Select(VerificationLink).ToList();
+        Assert.Equal(2, links.Count);
+        using (var verify = await VerifyAsync(victim, links[0], _password))
+        {
             Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
         }
+
+        // The victim's password is the account's; nothing the attacker sent works, and the attacker's later link is dead.
+        using (var victimLogin = await victim.LoginAsync("victim@example.test", _password))
+        {
+            Assert.Equal(HttpStatusCode.OK, victimLogin.StatusCode);
+        }
+
+        using (var attackerLogin = await attacker.LoginAsync("victim@example.test", _otherPassword))
+        {
+            await ProblemAssert.IsProblemAsync(attackerLogin, HttpStatusCode.Unauthorized, "invalid-credentials");
+        }
+
+        using var replay = await VerifyAsync(attacker, links[1], _otherPassword);
+        await ProblemAssert.IsProblemAsync(replay, HttpStatusCode.BadRequest, "invalid-token");
     }
 
     [Fact]
@@ -486,19 +515,19 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         var second = await RegisterAndGetLinkAsync(browser, "second@example.test");
 
         clock.Advance(TimeSpan.FromHours(24) - TimeSpan.FromSeconds(1));
-        using (var justInTime = await VerifyAsync(browser, first.UserId.ToString(), first.Token))
+        using (var justInTime = await VerifyAsync(browser, first))
         {
             Assert.Equal(HttpStatusCode.NoContent, justInTime.StatusCode);
         }
 
         clock.Advance(TimeSpan.FromSeconds(1));
-        using (var expired = await VerifyAsync(browser, second.UserId.ToString(), second.Token))
+        using (var expired = await VerifyAsync(browser, second))
         {
             await ProblemAssert.IsProblemAsync(expired, HttpStatusCode.BadRequest, "invalid-token");
         }
 
-        Assert.False(await database.ScalarAsync<bool>(
-            "SELECT EmailConfirmed FROM [identity].Users WHERE Id = @id", ("@id", second.UserId)));
+        Assert.Equal("|0", await database.ScalarAsync<string>(
+            "SELECT CONCAT(PasswordHash, '|', EmailConfirmed) FROM [identity].Users WHERE Id = @id", ("@id", second.UserId)));
 
         // An expired link can be resent (D-054), and the new one works.
         using (var resend = await browser.PostAsync("/api/auth/resend-verification", new { email = "second@example.test" }))
@@ -506,28 +535,29 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
             await AssertAcceptedAsync(resend);
         }
 
-        var fresh = VerificationLink((await EmailsAsync())[^1]);
-        using var verify = await VerifyAsync(browser, fresh.UserId.ToString(), fresh.Token);
+        using var verify = await VerifyAsync(browser, VerificationLink((await EmailsAsync())[^1]));
         Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
     }
 
     [Fact]
-    public async Task B014_every_verify_failure_is_the_same_400_invalid_token_and_confirms_nothing()
+    public async Task B014_every_verify_failure_is_the_same_400_invalid_token_hashes_nothing_and_changes_nothing()
     {
-        await using var host = new AuthHostFactory(database);
+        var calls = new HasherCalls();
+        await using var host = new AuthHostFactory(database, hasherCalls: calls);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
         var ada = await RegisterAndGetLinkAsync(browser, "ada@example.test");
         var bob = await RegisterAndGetLinkAsync(browser, "bob@example.test");
         var gone = await RegisterAndGetLinkAsync(browser, "gone@example.test");
         var carol = await RegisterAndGetLinkAsync(browser, "carol@example.test");
+        await database.ExecuteAsync("UPDATE [identity].Users SET IsActive = 0 WHERE Id = @id", ("@id", gone.UserId));
 
         // Carol shares Ada's security stamp, so only the user ID in the token tells them apart.
         await database.ExecuteAsync(
             "UPDATE [identity].Users SET SecurityStamp = (SELECT SecurityStamp FROM [identity].Users WHERE Id = @ada) WHERE Id = @carol",
             ("@ada", ada.UserId),
             ("@carol", carol.UserId));
-        await database.ExecuteAsync("UPDATE [identity].Users SET IsActive = 0 WHERE Id = @id", ("@id", gone.UserId));
         var tampered = ada.Token[..^4] + (ada.Token[^4..] == "AAAA" ? "BBBB" : "AAAA");
+        var before = await database.ColumnAsync("SELECT CONCAT(Id, '|', PasswordHash, '|', EmailConfirmed, '|', SecurityStamp) FROM [identity].Users ORDER BY Id");
 
         (string? UserId, string? Token)[] failures =
         [
@@ -549,27 +579,91 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         var fingerprints = new List<string>();
         foreach (var (userId, token) in failures)
         {
-            using var response = await browser.PostAsync("/api/auth/verify-email", new { userId, token });
+            using var response = await browser.PostAsync("/api/auth/verify-email", new { userId, token, password = _password });
             await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "invalid-token");
             fingerprints.Add(await ProblemFingerprintAsync(response));
         }
 
         Assert.Single(fingerprints.Distinct(StringComparer.Ordinal));
-        Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users WHERE EmailConfirmed = 1"));
+        Assert.Empty(calls.Hashed);
+        Assert.Equal(before, await database.ColumnAsync("SELECT CONCAT(Id, '|', PasswordHash, '|', EmailConfirmed, '|', SecurityStamp) FROM [identity].Users ORDER BY Id"));
         Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].AuthAuditLog"));
     }
 
     [Fact]
-    public async Task B014_a_password_change_invalidates_an_outstanding_link()
+    public async Task D054_a_stamp_change_between_the_token_check_and_the_update_is_invalid_token_and_sets_no_password()
     {
+        var commands = new DbCommandLog();
+        await using var host = new AuthHostFactory(database, commands: commands);
+        var browser = await new Browser(host.CreateRawClient()).StartAsync();
+        var link = await RegisterAndGetLinkAsync(browser, "ada@example.test");
+        commands.BeforeEachUpdate(() => database.ExecuteAsync(
+            "UPDATE [identity].Users SET SecurityStamp = 'CHANGED-IN-BETWEEN' WHERE Id = @id", ("@id", link.UserId)));
+
+        using var response = await VerifyAsync(browser, link);
+
+        await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "invalid-token");
+        Assert.Equal("|0|CHANGED-IN-BETWEEN", await database.ScalarAsync<string>(
+            "SELECT CONCAT(PasswordHash, '|', EmailConfirmed, '|', SecurityStamp) FROM [identity].Users"));
+    }
+
+    [Theory]
+    [InlineData("            ")] // 12 spaces
+    [InlineData("\t\t\t\t\t\t\t\t\t\t\t\t")]
+    [InlineData("short-11-ch")]
+    [InlineData("129")]
+    [InlineData("")]
+    [InlineData(null)]
+    public async Task B1_an_invalid_password_is_400_validation_before_the_link_is_looked_at(string? password)
+    {
+        if (password == "129")
+        {
+            password = new string('p', 129);
+        }
+
+        var calls = new HasherCalls();
+        await using var host = new AuthHostFactory(database, hasherCalls: calls);
+        var browser = await new Browser(host.CreateRawClient()).StartAsync();
+        var link = await RegisterAndGetLinkAsync(browser, "ada@example.test");
+        var stamp = await StampAsync(link.UserId);
+
+        var fingerprints = new List<string>();
+        foreach (var (userId, token) in new[] { (link.UserId.ToString(), link.Token), (Guid.NewGuid().ToString(), "garbage") })
+        {
+            using var response = await browser.PostAsync("/api/auth/verify-email", new { userId, token, password });
+            var problem = await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "validation");
+            Assert.Equal(["password"], ErrorKeys(problem));
+            fingerprints.Add(await ProblemFingerprintAsync(response));
+        }
+
+        Assert.Single(fingerprints.Distinct(StringComparer.Ordinal));
+        Assert.Empty(calls.Hashed);
+        Assert.Equal(stamp, await StampAsync(link.UserId));
+
+        // The link was not used up.
+        using var verify = await VerifyAsync(browser, link);
+        Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
+    }
+
+    [Fact]
+    public async Task B1_a_password_with_surrounding_spaces_is_kept_as_typed()
+    {
+        const string padded = "  Correct-Horse-12  ";
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
         var link = await RegisterAndGetLinkAsync(browser, "ada@example.test");
-        await database.ExecuteAsync("UPDATE [identity].Users SET SecurityStamp = NEWID() WHERE Id = @id", ("@id", link.UserId));
+        using (var verify = await VerifyAsync(browser, link, padded))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
+        }
 
-        using var response = await VerifyAsync(browser, link.UserId.ToString(), link.Token);
+        using (var trimmed = await browser.LoginAsync("ada@example.test", padded.Trim()))
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, trimmed.StatusCode);
+        }
 
-        await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "invalid-token");
+        using var asTyped = await browser.LoginAsync("ada@example.test", padded);
+        Assert.Equal(HttpStatusCode.OK, asTyped.StatusCode);
     }
 
     [Fact]
@@ -579,20 +673,44 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
         var link = await RegisterAndGetLinkAsync(browser, "ada@example.test");
 
-        using var response = await browser.SendAsync(HttpMethod.Post, "/api/auth/verify-email", new { userId = link.UserId, token = link.Token });
+        using var response = await browser.SendAsync(HttpMethod.Post, "/api/auth/verify-email", new { userId = link.UserId, token = link.Token, password = _password });
 
         await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "antiforgery-failed");
         Assert.False(await database.ScalarAsync<bool>("SELECT EmailConfirmed FROM [identity].Users"));
     }
 
-    // --- AC 4: resend-verification ----------------------------------------------------------------------------------
+    // --- AC 6: sign-in before the registration is finished ---------------------------------------------------------
+
+    [Fact]
+    public async Task D054_signing_in_to_an_unfinished_registration_is_the_wrong_password_failure_with_the_same_work()
+    {
+        await database.InsertUserAsync("agent@example.test", passwordHash: Hash(_password));
+        var calls = new HasherCalls();
+        var commands = new DbCommandLog();
+        await using var host = new AuthHostFactory(database, hasherCalls: calls, commands: commands);
+        var browser = await new Browser(host.CreateRawClient()).StartAsync();
+        await RegisterAndGetLinkAsync(browser, "pending@example.test");
+
+        // The dummy hash is made once per process, on its first use (DummyPasswordHash): make it before measuring.
+        _ = await LoginWorkAsync(host, commands, calls, "nobody@example.test", _otherPassword);
+
+        var wrong = await LoginWorkAsync(host, commands, calls, "agent@example.test", _otherPassword);
+        var unfinished = await LoginWorkAsync(host, commands, calls, "pending@example.test", _otherPassword);
+
+        Assert.Equal(wrong, unfinished);
+        Assert.Equal(["SELECT", "BEGIN TRANSACTION", "UPDATE", "INSERT", "COMMIT", $"verified {_otherPassword.Length}"], unfinished);
+        Assert.Equal(1, await database.ScalarAsync<int>("SELECT AccessFailedCount FROM [identity].Users WHERE Email = 'pending@example.test'"));
+        Assert.Equal(3, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].AuthAuditLog WHERE EventType = 'LoginFailed'"));
+    }
+
+    // --- AC 4: resend-verification -------------------------------------------------------------------------------
 
     [Fact]
     public async Task B014_resend_queues_a_link_only_for_an_active_unverified_account_and_always_answers_the_same_202()
     {
-        await database.InsertUserAsync("pending@example.test", kind: "Requester", emailConfirmed: false, passwordHash: Hash(_password));
+        await database.InsertUserAsync("pending@example.test", kind: "Requester", emailConfirmed: false);
         await database.InsertUserAsync("verified@example.test", kind: "Requester", passwordHash: Hash(_password));
-        await database.InsertUserAsync("gone@example.test", kind: "Requester", isActive: false, emailConfirmed: false, passwordHash: Hash(_password));
+        await database.InsertUserAsync("gone@example.test", kind: "Requester", isActive: false, emailConfirmed: false);
         var calls = new HasherCalls();
         await using var host = new AuthHostFactory(database, hasherCalls: calls);
 
@@ -637,15 +755,15 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "antiforgery-failed");
     }
 
-    // --- AC 5: emails -----------------------------------------------------------------------------------------------
+    // --- AC 5: emails -------------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task D055_VerifyEmail_greets_neutrally_without_the_typed_name_and_links_to_the_spa_with_24_hours()
+    public async Task D055_VerifyEmail_asks_to_set_a_password_greets_neutrally_and_links_to_the_spa_for_24_hours()
     {
         await using var host = new AuthHostFactory(database, new() { ["App:PublicBaseUrl"] = "https://desk.example.test/app/" });
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
-        using (var response = await RegisterAsync(browser, "ada@example.test", _password, "<b>Visit evil.example</b> & \"Co\""))
+        using (var response = await RegisterAsync(browser, "ada@example.test", "<b>Visit evil.example</b> & \"Co\""))
         {
             await AssertAcceptedAsync(response);
         }
@@ -654,14 +772,15 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         var link = VerificationLink(email);
         Assert.StartsWith($"https://desk.example.test/app/verify-email?userId={link.UserId}&token=", link.Url, StringComparison.Ordinal);
         Assert.Matches("^[A-Za-z0-9_-]+$", link.Token);
-        Assert.Equal("Verify your email address", email.Subject);
+        Assert.Equal("Finish creating your ServiceDesk account", email.Subject);
         Assert.StartsWith("Hi,", email.TextBody, StringComparison.Ordinal);
         Assert.StartsWith("<p>Hi,</p>", email.HtmlBody, StringComparison.Ordinal);
         foreach (var body in new[] { email.TextBody, email.HtmlBody })
         {
+            Assert.Contains("Set your password to finish creating your ServiceDesk account", body, StringComparison.Ordinal);
+            Assert.Contains("The link expires in 24 hours.", body, StringComparison.Ordinal);
             Assert.DoesNotContain("evil", body, StringComparison.Ordinal);
             Assert.DoesNotContain("Visit", body, StringComparison.Ordinal);
-            Assert.Contains("expires in 24 hours", body, StringComparison.Ordinal);
         }
 
         Assert.Contains($"href=\"{link.Url.Replace("&", "&amp;", StringComparison.Ordinal)}\"", email.HtmlBody, StringComparison.Ordinal);
@@ -674,7 +793,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
-        using (var response = await RegisterAsync(browser, "ada@example.test", _password, "Click http://evil.example"))
+        using (var response = await RegisterAsync(browser, "ada@example.test", "Click http://evil.example"))
         {
             await AssertAcceptedAsync(response);
         }
@@ -695,7 +814,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
     }
 
     [Fact]
-    public async Task B014_the_raw_token_appears_only_in_the_queued_email_never_in_logs_audit_or_outbox()
+    public async Task B014_the_raw_token_and_password_appear_nowhere_but_the_queued_email_and_the_hash()
     {
         await using var host = new AuthHostFactory(database);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
@@ -706,26 +825,25 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         }
 
         var resent = VerificationLink((await EmailsAsync())[^1]);
-        using (var verify = await VerifyAsync(browser, link.UserId.ToString(), link.Token))
-        {
-            Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
-        }
-
-        using (var bad = await VerifyAsync(browser, link.UserId.ToString(), link.Token + "x"))
+        using (var bad = await VerifyAsync(browser, link.UserId, link.Token + "x"))
         {
             Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
         }
 
+        using (var verify = await VerifyAsync(browser, link))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
+        }
+
         Assert.NotEmpty(host.Logs.Entries);
-        foreach (var token in new[] { link.Token, resent.Token, link.Token[..40] })
+        foreach (var secret in new[] { link.Token, resent.Token, link.Token[..40], _password })
         {
             Assert.All(host.Logs.Entries, e =>
             {
-                Assert.DoesNotContain(token, e.Message, StringComparison.Ordinal);
-                Assert.DoesNotContain(token, e.Exception?.ToString() ?? string.Empty, StringComparison.Ordinal);
-                Assert.All(e.Scope.Values, v => Assert.DoesNotContain(token, v?.ToString() ?? string.Empty, StringComparison.Ordinal));
+                Assert.DoesNotContain(secret, e.Message, StringComparison.Ordinal);
+                Assert.DoesNotContain(secret, e.Exception?.ToString() ?? string.Empty, StringComparison.Ordinal);
+                Assert.All(e.Scope.Values, v => Assert.DoesNotContain(secret, v?.ToString() ?? string.Empty, StringComparison.Ordinal));
             });
-            Assert.DoesNotContain(_password, string.Concat(host.Logs.Entries.Select(e => e.Message)), StringComparison.Ordinal);
         }
 
         Assert.Equal(0, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].AuthAuditLog"));
@@ -735,13 +853,13 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
             Assert.Equal(0, await database.ScalarAsync<int>($"SELECT COUNT(*) FROM {outbox}"));
         }
 
-        // Only the email bodies hold it; subjects and addresses don't.
         var emails = await EmailsAsync();
         Assert.Equal(2, emails.Count(e => e.TextBody.Contains(link.Token, StringComparison.Ordinal) || e.TextBody.Contains(resent.Token, StringComparison.Ordinal)));
         Assert.All(emails, e => Assert.DoesNotContain(link.Token, e.Subject + e.ToAddress, StringComparison.Ordinal));
+        Assert.All(emails, e => Assert.DoesNotContain(_password, e.TextBody + e.HtmlBody, StringComparison.Ordinal));
     }
 
-    // --- AC 1, 3, 4, 8: rate limits and authorization ---------------------------------------------------------------
+    // --- AC 1, 3, 4, 8: rate limits and authorization ----------------------------------------------------------------
 
     [Theory]
     [InlineData("/api/auth/register", RateLimitPolicies.AuthEmail)]
@@ -771,7 +889,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         });
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
-        using (var first = await RegisterAsync(browser, "ada@example.test", _password, "Ada"))
+        using (var first = await RegisterAsync(browser, "ada@example.test", "Ada"))
         {
             await AssertAcceptedAsync(first);
         }
@@ -781,124 +899,20 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
             await AssertAcceptedAsync(second);
         }
 
-        using (var limited = await RegisterAsync(browser, "bob@example.test", _password, "Bob"))
+        using (var limited = await RegisterAsync(browser, "bob@example.test", "Bob"))
         {
             await ProblemAssert.IsProblemAsync(limited, HttpStatusCode.TooManyRequests, "rate-limited");
             Assert.NotNull(limited.Headers.RetryAfter);
         }
 
         var link = VerificationLink((await EmailsAsync())[0]);
-        using (var verify = await VerifyAsync(browser, link.UserId.ToString(), link.Token))
+        using (var verify = await VerifyAsync(browser, link))
         {
             Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
         }
 
-        using var verifyLimited = await VerifyAsync(browser, link.UserId.ToString(), link.Token);
+        using var verifyLimited = await VerifyAsync(browser, link);
         await ProblemAssert.IsProblemAsync(verifyLimited, HttpStatusCode.TooManyRequests, "rate-limited");
-    }
-
-    // --- B1: Identity's rules are checked first, so no failure depends on the account ------------------------------
-
-    [Theory]
-    [InlineData("            ")] // 12 spaces
-    [InlineData("\t\t\t\t\t\t\t\t\t\t\t\t")]
-    [InlineData("\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0\u00a0")]
-    public async Task B1_a_whitespace_only_password_is_the_same_400_for_a_new_unverified_or_verified_email(string password)
-    {
-        await database.InsertUserAsync("verified@example.test", kind: "Requester", passwordHash: Hash(_password));
-        await database.InsertUserAsync("pending@example.test", kind: "Requester", emailConfirmed: false, passwordHash: Hash(_password));
-        var calls = new HasherCalls();
-        await using var host = new AuthHostFactory(database, hasherCalls: calls);
-
-        var fingerprints = new List<string>();
-        foreach (var address in new[] { "new@example.test", "pending@example.test", "verified@example.test" })
-        {
-            var browser = await new Browser(host.CreateRawClient()).StartAsync();
-            using var response = await RegisterAsync(browser, address, password, "Ada");
-            var problem = await ProblemAssert.IsProblemAsync(response, HttpStatusCode.BadRequest, "validation");
-            Assert.Equal(["password"], ErrorKeys(problem));
-            fingerprints.Add(await ProblemFingerprintAsync(response));
-        }
-
-        Assert.Single(fingerprints.Distinct(StringComparer.Ordinal));
-        Assert.Empty(calls.Hashed);
-        Assert.Empty(await EmailsAsync());
-        Assert.Equal(2, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users"));
-    }
-
-    [Fact]
-    public async Task B1_a_password_with_surrounding_spaces_is_kept_as_typed()
-    {
-        const string padded = "  Correct-Horse-12  ";
-        await using var host = new AuthHostFactory(database);
-        var browser = await new Browser(host.CreateRawClient()).StartAsync();
-        var link = await RegisterAndGetLinkAsync(browser, "ada@example.test", padded);
-        using (var verify = await VerifyAsync(browser, link.UserId.ToString(), link.Token))
-        {
-            Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
-        }
-
-        using (var trimmed = await browser.LoginAsync("ada@example.test", padded.Trim()))
-        {
-            Assert.Equal(HttpStatusCode.Unauthorized, trimmed.StatusCode);
-        }
-
-        using var asTyped = await browser.LoginAsync("ada@example.test", padded);
-        Assert.Equal(HttpStatusCode.OK, asTyped.StatusCode);
-    }
-
-    // --- D-054 amended: parallel re-registrations ------------------------------------------------------------------
-
-    [Fact]
-    public async Task D054_a_parallel_burst_re_registering_an_unverified_email_never_500s_and_one_registration_wins()
-    {
-        const int burst = 12;
-        var id = await database.InsertUserAsync("pending@example.test", kind: "Requester", emailConfirmed: false, passwordHash: Hash(_password));
-        var calls = new HasherCalls();
-        await using var host = new AuthHostFactory(database, new() { ["RateLimiting:auth-email:PermitLimit"] = "1000" }, hasherCalls: calls);
-        var browsers = new List<Browser>();
-        for (var i = 0; i < burst; i++)
-        {
-            browsers.Add(await new Browser(host.CreateRawClient()).StartAsync());
-        }
-
-        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var requests = browsers.Select((b, i) => Task.Run(
-            async () =>
-            {
-                await start.Task;
-                return await RegisterAsync(b, "pending@example.test", $"Burst-Password-{i:D2}", $"Burst {i:D2}");
-            },
-            Ct)).ToList();
-        start.SetResult();
-        var responses = await Task.WhenAll(requests);
-
-        try
-        {
-            foreach (var response in responses)
-            {
-                await AssertAcceptedAsync(response);
-            }
-        }
-        finally
-        {
-            foreach (var response in responses)
-            {
-                response.Dispose();
-            }
-        }
-
-        Assert.Equal(burst, calls.Hashed.Count);
-        Assert.Equal(1, await database.ScalarAsync<int>("SELECT COUNT(*) FROM [identity].Users"));
-        var winner = await database.ScalarAsync<string>("SELECT DisplayName FROM [identity].Users WHERE Id = @id", ("@id", id));
-        Assert.Matches("^Burst [0-9]{2}$", winner);
-
-        // The winner's password is the stored one: it signs in once verified (with the winner's link, if it was among
-        // the 3 queued, or a resend otherwise).
-        await database.ExecuteAsync("UPDATE [identity].Users SET EmailConfirmed = 1 WHERE Id = @id", ("@id", id));
-        var browser = await new Browser(host.CreateRawClient()).StartAsync();
-        using var login = await browser.LoginAsync("pending@example.test", $"Burst-Password-{winner[^2..]}");
-        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
     }
 
     // --- D-055: at most 3 self-service auth emails per address per hour --------------------------------------------
@@ -907,8 +921,8 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
     public async Task D055_a_4th_auth_email_to_one_address_within_an_hour_is_not_queued_and_the_response_is_unchanged()
     {
         var clock = new ManualTimeProvider(TimeProvider.System.GetUtcNow());
-        await database.InsertUserAsync("pending@example.test", kind: "Requester", emailConfirmed: false, passwordHash: Hash(_password));
-        await database.InsertUserAsync("other@example.test", kind: "Requester", emailConfirmed: false, passwordHash: Hash(_password));
+        await database.InsertUserAsync("pending@example.test", kind: "Requester", emailConfirmed: false);
+        await database.InsertUserAsync("other@example.test", kind: "Requester", emailConfirmed: false);
         await using var host = new AuthHostFactory(database, new() { ["RateLimiting:auth-email:PermitLimit"] = "1000" }, time: clock);
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
 
@@ -917,7 +931,7 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         {
             using var response = i % 2 == 0
                 ? await browser.PostAsync("/api/auth/resend-verification", new { email = "PENDING@example.test" })
-                : await RegisterAsync(browser, "pending@example.test", _otherPassword, "Ada");
+                : await RegisterAsync(browser, "pending@example.test", "Ada");
             await AssertAcceptedAsync(response);
             fingerprints.Add($"{i % 2} {Fingerprint(response)}");
             clock.Advance(TimeSpan.FromMinutes(5));
@@ -950,6 +964,24 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
     }
 
     [Fact]
+    public async Task D055_a_capped_re_registration_leaves_an_earlier_link_working()
+    {
+        await using var host = new AuthHostFactory(database);
+        var browser = await new Browser(host.CreateRawClient()).StartAsync();
+        var first = await RegisterAndGetLinkAsync(browser, "ada@example.test", "Ada");
+        for (var i = 0; i < 3; i++)
+        {
+            using var again = await RegisterAsync(browser, "ada@example.test", $"Mallory {i}");
+            await AssertAcceptedAsync(again);
+        }
+
+        Assert.Equal(3, (await EmailsAsync()).Count); // The 4th registration was capped.
+
+        using var verify = await VerifyAsync(browser, first);
+        Assert.Equal(HttpStatusCode.NoContent, verify.StatusCode);
+    }
+
+    [Fact]
     public async Task D055_invitations_are_not_capped_and_do_not_count()
     {
         await using var host = new AuthHostFactory(database);
@@ -958,13 +990,12 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         for (var i = 0; i < 5; i++)
         {
             await using var scope = host.Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<ServiceDesk.Notifications.Contracts.IAuthEmailSender>().QueueAsync(
-                new ServiceDesk.Notifications.Contracts.AuthEmail("ada@example.test", ServiceDesk.Notifications.Contracts.AuthEmailKind.Invitation, "Join", "text", "<p>html</p>"),
-                Ct);
+            await scope.ServiceProvider.GetRequiredService<IAuthEmailSender>().QueueAsync(
+                new AuthEmail("ada@example.test", AuthEmailKind.Invitation, "Join", "text", "<p>html</p>"), Ct);
         }
 
         var browser = await new Browser(host.CreateRawClient()).StartAsync();
-        using (var response = await RegisterAsync(browser, "ada@example.test", _password, "Ada"))
+        using (var response = await RegisterAsync(browser, "ada@example.test", "Ada"))
         {
             await AssertAcceptedAsync(response);
         }
@@ -974,24 +1005,68 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
         Assert.Single(emails, e => e.Template == "VerifyEmail");
     }
 
-    // --- helpers ----------------------------------------------------------------------------------------------------
+    // --- helpers ------------------------------------------------------------------------------------------------------
 
     private static string Hash(string password) => new PasswordHasher<object>().HashPassword(new object(), password);
 
-    private static Task<HttpResponseMessage> RegisterAsync(Browser browser, string email, string password, string displayName) =>
-        browser.PostAsync("/api/auth/register", new { email, password, displayName });
+    private static Task<HttpResponseMessage> RegisterAsync(Browser browser, string email, string displayName) =>
+        browser.PostAsync("/api/auth/register", new { email, displayName });
 
-    private static Task<HttpResponseMessage> VerifyAsync(Browser browser, string userId, string token) =>
-        browser.PostAsync("/api/auth/verify-email", new { userId, token });
+    private static Task<HttpResponseMessage> VerifyAsync(Browser browser, Link link, string password = _password) =>
+        VerifyAsync(browser, link.UserId, link.Token, password);
 
-    private async Task<Link> RegisterAndGetLinkAsync(Browser browser, string email, string password = _password)
+    private static Task<HttpResponseMessage> VerifyAsync(Browser browser, Guid userId, string token, string password = _password) =>
+        browser.PostAsync("/api/auth/verify-email", new { userId = userId.ToString(), token, password });
+
+    private async Task<Link> RegisterAndGetLinkAsync(Browser browser, string email, string displayName = "Someone")
     {
-        using (var response = await RegisterAsync(browser, email, password, "Someone"))
+        using (var response = await RegisterAsync(browser, email, displayName))
         {
             await AssertAcceptedAsync(response);
         }
 
         return VerificationLink((await EmailsAsync()).Last(e => e.ToAddress == email));
+    }
+
+    /// <summary>Starts <paramref name="count"/> browsers, then sends one request from each at the same moment.</summary>
+    private static async Task<HttpResponseMessage[]> BurstAsync(AuthHostFactory host, int count, Func<Browser, int, Task<HttpResponseMessage>> send)
+    {
+        var browsers = new List<Browser>();
+        for (var i = 0; i < count; i++)
+        {
+            browsers.Add(await new Browser(host.CreateRawClient()).StartAsync());
+        }
+
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var requests = browsers.Select((b, i) => Task.Run(
+            async () =>
+            {
+                await start.Task;
+                return await send(b, i);
+            },
+            Ct)).ToList();
+        start.SetResult();
+        return await Task.WhenAll(requests);
+    }
+
+    private static void DisposeAll(IEnumerable<HttpResponseMessage> responses)
+    {
+        foreach (var response in responses)
+        {
+            response.Dispose();
+        }
+    }
+
+    /// <summary>One failed sign-in's database commands, then what the hasher did, from a fresh browser.</summary>
+    private static async Task<List<string>> LoginWorkAsync(AuthHostFactory host, DbCommandLog commands, HasherCalls calls, string email, string password)
+    {
+        var browser = await new Browser(host.CreateRawClient()).StartAsync();
+        commands.Clear();
+        calls.Verified.Clear();
+        calls.Hashed.Clear();
+        using var response = await browser.LoginAsync(email, password);
+        await ProblemAssert.IsProblemAsync(response, HttpStatusCode.Unauthorized, "invalid-credentials");
+        return [.. commands.Entries, .. calls.Verified.Select(l => $"verified {l}"), .. calls.Hashed.Select(l => $"hashed {l}")];
     }
 
     /// <summary>202, no body, no content headers, no-store.</summary>
@@ -1029,7 +1104,10 @@ public sealed partial class RegistrationEndpointsTests(IdentityDatabase database
     private Task<Guid> UserIdAsync(string email) =>
         database.ScalarAsync<Guid>("SELECT Id FROM [identity].Users WHERE NormalizedEmail = UPPER(@email)", ("@email", email));
 
-    /// <summary>"PasswordHash|DisplayName|EmailConfirmed".</summary>
+    private Task<string> StampAsync(Guid id) =>
+        database.ScalarAsync<string>("SELECT SecurityStamp FROM [identity].Users WHERE Id = @id", ("@id", id));
+
+    /// <summary>"PasswordHash|DisplayName|EmailConfirmed" (an empty hash when there is none).</summary>
     private Task<string> UserStateAsync(Guid id) =>
         database.ScalarAsync<string>(
             "SELECT CONCAT(PasswordHash, '|', DisplayName, '|', EmailConfirmed) FROM [identity].Users WHERE Id = @id", ("@id", id));

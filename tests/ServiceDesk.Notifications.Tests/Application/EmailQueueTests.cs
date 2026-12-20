@@ -135,6 +135,25 @@ public sealed class EmailQueueTests
     }
 
     [Fact]
+    public async Task D055_a_limit_lock_timeout_is_treated_as_capped_and_logged_as_a_warning_without_the_address()
+    {
+        _store.Failure = new TimeoutException("The auth-email limit lock was not granted.");
+
+        await _queue.QueueAsync(Auth("ada@example.test", AuthEmailKind.VerifyEmail), Ct);
+
+        Assert.Empty(_store.Messages);
+        Assert.False(_signal.WaitAsync(Ct).IsCompleted);
+        var line = Assert.Single(_logger.Lines);
+        Assert.Equal(LogLevel.Warning, line.Level);
+        Assert.Contains("lock timed out", line.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("ada", line.Message, StringComparison.OrdinalIgnoreCase);
+
+        // Any other failure still surfaces.
+        _store.Failure = new InvalidOperationException("database down");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _queue.QueueAsync(Auth("ada@example.test", AuthEmailKind.VerifyEmail), Ct));
+    }
+
+    [Fact]
     public void D055_only_the_self_service_kinds_are_capped()
     {
         Assert.Equal(["AccountAlreadyExists", "PasswordReset", "VerifyEmail"], AuthEmailLimit.CappedTemplates);

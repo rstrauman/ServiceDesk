@@ -35,19 +35,21 @@ internal interface IIdentityUnitOfWork
     void DiscardChanges();
 
     /// <summary>
-    /// Marks the account's email as confirmed in one atomic UPDATE with a new concurrency stamp; confirming twice, or at
-    /// the same moment, is harmless and never conflicts.
+    /// D-054: re-registering an unverified, active account takes the newest display name (not a credential). One atomic
+    /// UPDATE with a new concurrency stamp; the password and security stamp are never touched here, so earlier links
+    /// keep working until they expire.
     /// </summary>
-    Task ConfirmEmailAsync(Guid account, CancellationToken cancellationToken);
+    /// <returns><see langword="false"/> when the account is verified or deactivated, and nothing changed.</returns>
+    Task<bool> UpdateUnverifiedDisplayNameAsync(Guid account, string displayName, CancellationToken cancellationToken);
 
     /// <summary>
-    /// D-054 (amended), the newest registration wins: in one atomic UPDATE, gives the account the new password hash,
-    /// display name and security stamp (so earlier verification links stop working), and a new concurrency stamp, but
-    /// only while it is still unverified and active. Parallel calls never conflict; the last one to run wins.
+    /// D-054: finishes a registration from its link in one atomic UPDATE. Sets the password hash, confirms the email
+    /// and rotates the security stamp (so the link, and every other one, is used up) and the concurrency stamp, but
+    /// only while the account is still unverified, active and has <paramref name="validatedSecurityStamp"/>, the stamp
+    /// the token was checked against. A concurrent finish or stamp change in between makes it match no row.
     /// </summary>
-    /// <returns><see langword="false"/> when the account is no longer unverified and active, and nothing changed.</returns>
-    Task<bool> ReplaceUnverifiedRegistrationAsync(
-        Guid account, string passwordHash, string displayName, string securityStamp, CancellationToken cancellationToken);
+    /// <returns><see langword="false"/> when no row matched, and nothing changed.</returns>
+    Task<bool> CompleteRegistrationAsync(Guid account, string passwordHash, string validatedSecurityStamp, CancellationToken cancellationToken);
 }
 
 /// <summary>The SECURITY §2.2 lockout rule, as configured in Identity's options.</summary>

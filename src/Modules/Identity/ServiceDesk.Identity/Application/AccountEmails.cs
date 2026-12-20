@@ -15,24 +15,22 @@ internal sealed class AccountEmails(IOptions<AppOptions> app)
 {
     private static readonly EmailTemplate _verifyEmail = new(
         nameof(AuthEmailKind.VerifyEmail),
-        "Verify your email address",
+        "Finish creating your ServiceDesk account",
         """
         Hi,
 
-        Confirm your email address to finish creating your ServiceDesk account:
+        Set your password to finish creating your ServiceDesk account:
 
         {{Link}}
 
-        This link expires in 24 hours. If it has expired, you can ask for a new one on the sign-in page.
-        If you didn't create an account, you can ignore this email.
+        The link expires in 24 hours. If you didn't ask for an account, you can ignore this email.
         """,
         """
         <p>Hi,</p>
-        <p>Confirm your email address to finish creating your ServiceDesk account:</p>
-        <p><a href="{{Link}}">Verify your email address</a></p>
+        <p>Set your password to finish creating your ServiceDesk account:</p>
+        <p><a href="{{Link}}">Set your password</a></p>
         <p>Or copy this link into your browser: {{Link}}</p>
-        <p>This link expires in 24 hours. If it has expired, you can ask for a new one on the sign-in page.
-        If you didn't create an account, you can ignore this email.</p>
+        <p>The link expires in 24 hours. If you didn't ask for an account, you can ignore this email.</p>
         """);
 
     private static readonly EmailTemplate _accountAlreadyExists = new(

@@ -66,30 +66,33 @@ internal sealed class IdentityUnitOfWork(IdentityDbContext db, TimeProvider time
 
     public void DiscardChanges() => db.ChangeTracker.Clear();
 
-    public async Task ConfirmEmailAsync(Guid account, CancellationToken cancellationToken)
+    public async Task<bool> UpdateUnverifiedDisplayNameAsync(Guid account, string displayName, CancellationToken cancellationToken)
     {
-        var stamp = Guid.NewGuid().ToString();
-        await db.Users
-            .Where(u => u.Id == account)
-            .ExecuteUpdateAsync(u => u.SetProperty(x => x.EmailConfirmed, true).SetProperty(x => x.ConcurrencyStamp, stamp), cancellationToken);
-    }
-
-    public async Task<bool> ReplaceUnverifiedRegistrationAsync(
-        Guid account, string passwordHash, string displayName, string securityStamp, CancellationToken cancellationToken)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(passwordHash);
-        ArgumentException.ThrowIfNullOrEmpty(securityStamp);
         var name = DomainText.Required(displayName, User.DisplayNameMaxLength, nameof(displayName));
         var concurrencyStamp = Guid.NewGuid().ToString();
-
         var updated = await db.Users
             .Where(u => u.Id == account && !u.EmailConfirmed && u.IsActive)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.DisplayName, name).SetProperty(x => x.ConcurrencyStamp, concurrencyStamp), cancellationToken);
+        return updated == 1;
+    }
+
+    public async Task<bool> CompleteRegistrationAsync(Guid account, string passwordHash, string validatedSecurityStamp, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(passwordHash);
+        ArgumentException.ThrowIfNullOrEmpty(validatedSecurityStamp);
+        var securityStamp = NewSecurityStamp();
+        var concurrencyStamp = Guid.NewGuid().ToString();
+        var updated = await db.Users
+            .Where(u => u.Id == account && u.SecurityStamp == validatedSecurityStamp && !u.EmailConfirmed && u.IsActive)
             .ExecuteUpdateAsync(
                 u => u.SetProperty(x => x.PasswordHash, passwordHash)
-                    .SetProperty(x => x.DisplayName, name)
+                    .SetProperty(x => x.EmailConfirmed, true)
                     .SetProperty(x => x.SecurityStamp, securityStamp)
                     .SetProperty(x => x.ConcurrencyStamp, concurrencyStamp),
                 cancellationToken);
         return updated == 1;
     }
+
+    /// <summary>An opaque, unguessable stamp: 20 random bytes, as ASP.NET Core Identity uses (hex here, base32 there).</summary>
+    private static string NewSecurityStamp() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(20));
 }

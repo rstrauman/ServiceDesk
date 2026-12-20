@@ -133,7 +133,7 @@
             "content": {
               "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
                 }
               }
             }
@@ -458,15 +458,11 @@
       "RegisterRequest": {
         "required": [
           "email",
-          "password",
           "displayName"
         ],
         "type": "object",
         "properties": {
           "email": {
-            "type": "string"
-          },
-          "password": {
             "type": "string"
           },
           "displayName": {
@@ -494,7 +490,8 @@
       "VerifyEmailRequest": {
         "required": [
           "userId",
-          "token"
+          "token",
+          "password"
         ],
         "type": "object",
         "properties": {
@@ -502,6 +499,9 @@
             "type": "string"
           },
           "token": {
+            "type": "string"
+          },
+          "password": {
             "type": "string"
           }
         }

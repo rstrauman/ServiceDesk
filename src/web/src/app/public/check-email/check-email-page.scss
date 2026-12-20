@@ -1,0 +1,21 @@
+@use '../public-page';
+
+@include public-page.heading;
+@include public-page.alternate-link;
+@include public-page.hero-icon;
+
+.address {
+  color: var(--sd-sys-on-surface);
+  overflow-wrap: anywhere; // long addresses wrap at 320 px
+}
+
+// The sentence with the address is the main message; the help after it is secondary.
+.intro {
+  color: var(--sd-sys-on-surface);
+}
+
+.help {
+  margin: 0 0 var(--sd-sys-space-5);
+  color: var(--sd-sys-on-surface-muted);
+  font: var(--sd-sys-type-body-md);
+}

@@ -23,6 +23,33 @@ internal interface IIdentityUnitOfWork
     /// failure count, then the pending audit entries. It never conflicts with a concurrent attempt.
     /// </summary>
     Task SaveLoginAsync(Guid account, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether <paramref name="exception"/>, thrown while saving a new user, is SQL Server rejecting a second account
+    /// with the same email or user name (the unique indexes on <c>NormalizedEmail</c> and <c>NormalizedUserName</c>):
+    /// a concurrent registration of the same address got there first.
+    /// </summary>
+    bool IsDuplicateUser(Exception exception);
+
+    /// <summary>Drops every pending change (e.g. a user whose INSERT failed), so nothing retries it.</summary>
+    void DiscardChanges();
+
+    /// <summary>
+    /// D-054: re-registering an unverified, active account takes the newest display name (not a credential). One atomic
+    /// UPDATE with a new concurrency stamp; the password and security stamp are never touched here, so earlier links
+    /// keep working until they expire.
+    /// </summary>
+    /// <returns><see langword="false"/> when the account is verified or deactivated, and nothing changed.</returns>
+    Task<bool> UpdateUnverifiedDisplayNameAsync(Guid account, string displayName, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// D-054: finishes a registration from its link in one atomic UPDATE. Sets the password hash, confirms the email
+    /// and rotates the security stamp (so the link, and every other one, is used up) and the concurrency stamp, but
+    /// only while the account is still unverified, active and has <paramref name="validatedSecurityStamp"/>, the stamp
+    /// the token was checked against. A concurrent finish or stamp change in between makes it match no row.
+    /// </summary>
+    /// <returns><see langword="false"/> when no row matched, and nothing changed.</returns>
+    Task<bool> CompleteRegistrationAsync(Guid account, string passwordHash, string validatedSecurityStamp, CancellationToken cancellationToken);
 }
 
 /// <summary>The SECURITY §2.2 lockout rule, as configured in Identity's options.</summary>

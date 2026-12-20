@@ -19,6 +19,7 @@ public sealed class IdentityModuleTests
         var configuration = new ConfigurationBuilder().Build();
         var services = new ServiceCollection().AddLogging().AddSingleton<IConfiguration>(configuration); // As every host has.
         services.AddScoped<ServiceDesk.Directory.Contracts.IDirectoryQueries, NoDirectory>(); // The Directory module's contract, used by /me.
+        services.AddScoped<ServiceDesk.Notifications.Contracts.IAuthEmailSender, CapturingAuthEmailSender>(); // Notifications' contract, for registration.
 
         var returned = services.AddIdentityModule(configuration);
 

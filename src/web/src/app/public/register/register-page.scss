@@ -1,0 +1,26 @@
+@use '../public-page';
+
+// Layout (header, column, card) comes from app-public-layout; this styles the projected form.
+@include public-page.heading;
+@include public-page.messages;
+@include public-page.alternate-link;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sd-sys-space-1);
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+// Clear of the email field's error line above it.
+.password-note {
+  margin: var(--sd-sys-space-2) 0 var(--sd-sys-space-4);
+  font: var(--sd-sys-type-body-md);
+}
+
+.submit {
+  @include public-page.primary-action;
+}

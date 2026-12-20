@@ -1,10 +1,17 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ServiceDesk.Identity.Application;
+using ServiceDesk.Identity.Domain;
 
 namespace ServiceDesk.Identity.Infrastructure;
 
 internal sealed class IdentityUnitOfWork(IdentityDbContext db, TimeProvider time) : IIdentityUnitOfWork
 {
+    private const int _duplicateKeyRow = 2601; // Unique index.
+    private const int _uniqueConstraint = 2627; // UNIQUE constraint.
+
+    private static readonly string[] _uniqueUserIndexes = ["'IX_Users_NormalizedEmail'", "'IX_Users_NormalizedUserName'"];
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
     public async Task SaveFailedLoginAsync(Guid? accountToCount, LockoutPolicy policy, Action<bool> addAuditEntries, CancellationToken cancellationToken)
@@ -52,4 +59,44 @@ internal sealed class IdentityUnitOfWork(IdentityDbContext db, TimeProvider time
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }
+
+    public bool IsDuplicateUser(Exception exception) =>
+        exception is DbUpdateException { InnerException: SqlException { Number: _duplicateKeyRow or _uniqueConstraint } sql }
+        && _uniqueUserIndexes.Any(index => sql.Message.Contains(index, StringComparison.Ordinal));
+
+    public void DiscardChanges() => db.ChangeTracker.Clear();
+
+    public async Task<bool> UpdateUnverifiedDisplayNameAsync(Guid account, string displayName, CancellationToken cancellationToken)
+    {
+        var name = DomainText.Required(displayName, User.DisplayNameMaxLength, nameof(displayName));
+        var concurrencyStamp = Guid.NewGuid().ToString();
+        var updated = await db.Users
+            .Where(u => u.Id == account && !u.EmailConfirmed && u.IsActive)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.DisplayName, name).SetProperty(x => x.ConcurrencyStamp, concurrencyStamp), cancellationToken);
+        return updated == 1;
+    }
+
+    public async Task<bool> CompleteRegistrationAsync(Guid account, string passwordHash, string validatedSecurityStamp, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(passwordHash);
+        ArgumentException.ThrowIfNullOrEmpty(validatedSecurityStamp);
+        var securityStamp = NewSecurityStamp();
+        var concurrencyStamp = Guid.NewGuid().ToString();
+        var updated = await db.Users
+            .Where(u => u.Id == account && u.SecurityStamp == validatedSecurityStamp && !u.EmailConfirmed && u.IsActive)
+            .ExecuteUpdateAsync(
+                u => u.SetProperty(x => x.PasswordHash, passwordHash)
+                    .SetProperty(x => x.EmailConfirmed, true)
+                    .SetProperty(x => x.SecurityStamp, securityStamp)
+                    .SetProperty(x => x.ConcurrencyStamp, concurrencyStamp)
+                    // Failed sign-ins against the unfinished account (it had no password) must not carry
+                    // over: only the link holder gets here, so starting the new account clean is safe.
+                    .SetProperty(x => x.AccessFailedCount, 0)
+                    .SetProperty(x => x.LockoutEnd, (DateTimeOffset?)null),
+                cancellationToken);
+        return updated == 1;
+    }
+
+    /// <summary>An opaque, unguessable stamp: 20 random bytes, as ASP.NET Core Identity uses (hex here, base32 there).</summary>
+    private static string NewSecurityStamp() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(20));
 }

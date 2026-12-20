@@ -65,9 +65,9 @@ The **API** column refers to the sections of `API_CONTRACTS.md`.
 | ID | Route | Screen | API | Notes |
 |---|---|---|---|---|
 | P-1 | `/login` | Sign in | §2 login, §3 branding | Branded. "Remember me". The error is the same for every failure (no enumeration). After lockout or rate limiting, shows a generic message with a retry hint. |
-| P-2 | `/register` | Create account (consumers) | §2 register | Name, email, password with live length hint (12–128). Always ends on P-3. |
+| P-2 | `/register` | Create account (consumers) | §2 register | Name and email. Always ends on P-3. The password is set on the emailed link (D-054). |
 | P-3 | `/check-email` | "Check your inbox" | §2 resend-verification | The same screen for new and existing emails |
-| P-4 | `/verify-email` | Email verified / link invalid | §2 verify-email | Link from the email. Success continues to sign in. |
+| P-4 | `/verify-email` | Set your password / link invalid | §2 verify-email | Link from the email. Password with live length hint (12–128). Success continues to sign in. |
 | P-5 | `/forgot-password` → `/reset-password` | Request and set a new password | §2 | The reset page shows password rules. Success goes to sign in. |
 | P-6 | `/invite/:token` | Accept invitation | §2 invitations | Email is prefilled and read-only. The user sets a name and password, then is signed in to their home area. Invalid or expired links get a "Ask your administrator for a new invite" message. |
 | P-7 | `**` | Not found | — | Also used for tickets that are invisible to the caller (404) |

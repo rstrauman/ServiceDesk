@@ -156,8 +156,8 @@ All endpoints in this section are anonymous unless noted. Rate-limited endpoints
 | Method & path | Body → Response | Notes |
 |---|---|---|
 | `GET /api/auth/me` | → `200 { id, email, displayName, kind, roles[], organizationId, teams[{id,name,isLead}] }` | **Authenticated.** The SPA's bootstrap call. Without a session it returns `401`. |
-| `POST /api/auth/register` ⏱ | `{ email, password, displayName }` → `202` | Consumers only (D-014). **Always `202`**, even if the email already exists. In that case an "account already exists" email is sent instead (SECURITY §2.2, no enumeration). |
-| `POST /api/auth/verify-email` ⏱ | `{ userId, token }` → `204` | From the email link. Invalid or expired tokens return `400 invalid-token`. |
+| `POST /api/auth/register` ⏱ | `{ email, displayName }` → `202` | Consumers only (D-014). **Always `202`**, even if the email already exists. In that case an "account already exists" email is sent instead (SECURITY §2.2, no enumeration). No password is taken here; it is set on the emailed link (D-054). |
+| `POST /api/auth/verify-email` ⏱ | `{ userId, token, password }` → `204` | From the email link: sets the password (12–128), confirms the email and ends every other link, in one step (D-054). An invalid, expired or already used token returns `400 invalid-token`. Doesn't sign in. |
 | `POST /api/auth/resend-verification` ⏱ | `{ email }` → `202` | Always `202` |
 | `POST /api/auth/login` ⏱ | `{ email, password, rememberMe }` → `200` (same shape as `/me`) | Failure: `401 invalid-credentials`, which **covers unknown email, wrong password, unverified email and deactivated account** (no enumeration). Lockout also returns `401 invalid-credentials` but is audit-logged. Issues a new XSRF token. |
 | `POST /api/auth/logout` | → `204` | **Authenticated.** Clears the session and issues a new XSRF token. |

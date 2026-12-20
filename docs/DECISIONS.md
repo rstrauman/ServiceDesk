@@ -58,7 +58,7 @@ Other docs reference decisions by ID (e.g. "per D-001") rather than restating th
 | D-051 | Staff with no role sign in to a "No access yet" page (P-8) | Approved | 2026-12-18 |
 | D-052 | Server-side sessions (`identity.Sessions`); sign-out is audited | Approved | 2026-12-18 |
 | D-053 | Absolute session lifetime of 30 days | Approved | 2026-12-19 |
-| D-054 | Verification links last 24 hours; re-registering an unverified email replaces its password and resends verification | Approved | 2026-12-19 |
+| D-054 | Verification links last 24 hours; the password is set on the emailed link, not at registration | Approved | 2026-12-19 |
 | D-055 | Self-service auth emails capped at 3 per address per hour; verification emails don't echo the typed display name | Approved | 2026-12-19 |
 
 ---
@@ -676,14 +676,23 @@ Also clarified in DATABASE §6: `Attempts` counts every attempt, the successful 
    - *Decision:* 24 hours. An expired link shows P-4's "link invalid" state with a way to resend.
    - *Alternative rejected:* 7 days, which leaves a forwarded or leaked email usable for a week.
    - Amends SECURITY §2.2.
-2. **Re-registering an unverified email: the newest registration wins.**
-   - *Problem:* WORKFLOWS §5 sent `AccountAlreadyExists` for any existing email. An unverified account can't sign in, so that email doesn't help the user.
-   - *Decision:* if the existing account is unverified and active, **replace its password and display name with the new registration's**, rotate the security stamp (so older links stop working), and send a fresh `VerifyEmail` link. A verified or deactivated account still gets `AccountAlreadyExists` and is not changed. The response is the same `202` in every case, and the hash work is equal on every path, so it stays enumeration-safe.
-   - *Why replace the password:* the B-014 security review (S1) showed that keeping the first password lets an attacker pre-register someone's address; once the real owner verifies, the attacker could sign in. With the newest registration winning, only the person who controls the inbox and verifies last holds the password.
+2. **The password is set on the emailed link, not at registration.**
+   - *Problem:* if registration stores a password before the address is proven, someone else can register your address with a password they know. The B-014 security reviews showed this twice:
+     - keeping the first registration's password lets an attacker who registers first sign in once the real owner verifies;
+     - the next attempt, letting the newest registration replace the password, still let an attacker who keeps re-registering get their password confirmed when the owner clicked the newest link. It also let them silently kill the owner's links once the D-055 cap was full.
+   - *Decision:*
+     - **P-2 "Create account" asks only for name and email.** No password is stored at registration.
+     - **The emailed link opens a "Set your password" page (P-4).** Setting the password there proves control of the inbox, then saves the password, confirms the email and rotates the security stamp in one atomic step, which also ends every other link.
+     - **Re-registering an unverified, active email sends a fresh link.** The display name becomes the newest one; it isn't a credential and isn't echoed in emails (D-055). Nothing else changes, and earlier links stay valid until they expire.
+     - **A verified or deactivated account** gets `AccountAlreadyExists` and is not changed.
+     - Every path returns the same `202`, and registration does no password hashing on any path.
+   - *Why:* only the person who controls the inbox ever chooses the password, so pre-registering someone's address gains an attacker nothing beyond a nuisance email.
    - *Alternatives rejected:*
-     - following the spec literally, which forces the user to find "resend verification";
-     - keeping the first password and relying on password reset, which leaves the attacker a window.
-   - Amends WORKFLOWS §5.
+     - keeping the first password;
+     - the newest registration replacing the password;
+     - re-typing the password on the verify page (friction for every user, and a confusing failure for a victim);
+     - accepting the residual risk.
+   - Amends SCREENS P-2/P-4, API §2 (`register`, `verify-email`) and WORKFLOWS §5.
 
 ## D-055 — Limits on self-service auth emails
 
@@ -699,5 +708,5 @@ Also clarified in DATABASE §6: `Attempts` counts every attempt, the successful 
 
 **Impact:** an addendum to D-045 (SECURITY §2.3) and to WORKFLOWS §5.
 
-**Deferred, same review (S3):** removing accounts that are never verified. With D-054's "newest registration wins", a squatted address no longer blocks its real owner, and rate limits cap the growth. Tracked in #77.
+**Deferred, same review (S3):** removing accounts that are never verified. Under D-054 the password is set only on the emailed link, so a squatted address doesn't block its real owner, and rate limits cap the growth. Tracked in #77.
 

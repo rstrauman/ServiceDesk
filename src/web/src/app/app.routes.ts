@@ -13,6 +13,18 @@ export const routes: Routes = [
     loadChildren: () => import('./public/public.routes').then((m) => m.loginRoutes),
   },
   {
+    path: 'register',
+    loadChildren: () => import('./public/public.routes').then((m) => m.registerRoutes),
+  },
+  {
+    path: 'check-email',
+    loadChildren: () => import('./public/public.routes').then((m) => m.checkEmailRoutes),
+  },
+  {
+    path: 'verify-email',
+    loadChildren: () => import('./public/public.routes').then((m) => m.verifyEmailRoutes),
+  },
+  {
     path: 'no-access',
     loadChildren: () => import('./public/public.routes').then((m) => m.noAccessRoutes),
   },

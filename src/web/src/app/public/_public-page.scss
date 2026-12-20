@@ -19,3 +19,75 @@
   --mat-button-filled-container-color: var(--sd-sys-brand-busy);
   cursor: progress;
 }
+
+// The focusable group that holds a page's problem banner (P-1 pattern, SCREENS §5).
+@mixin messages {
+  .messages {
+    &:focus {
+      outline: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--sd-sys-focus-ring);
+      outline-offset: 2px;
+    }
+
+    sd-problem-banner {
+      margin-block-end: var(--sd-sys-space-4);
+    }
+  }
+}
+
+// A full-width primary action with an inline spinner while busy.
+@mixin primary-action {
+  width: 100%;
+  min-height: var(--sd-sys-target-touch);
+
+  &.busy {
+    @include busy-button;
+  }
+
+  mat-progress-spinner {
+    display: inline-block;
+    margin-inline-end: var(--sd-sys-space-2);
+    vertical-align: middle;
+    --mat-progress-spinner-active-indicator-color: currentColor;
+  }
+}
+
+// "Already have an account? Sign in" style links under a form.
+@mixin alternate-link {
+  .alternate {
+    margin: var(--sd-sys-space-5) 0 0;
+    font: var(--sd-sys-type-body-md);
+    text-align: center;
+
+    a {
+      // Inline text link; padding keeps the target at least 24 px tall (WCAG 2.5.8).
+      display: inline-block;
+      min-height: var(--sd-sys-target-min);
+      padding-block: var(--sd-sys-space-1);
+      line-height: 1.5;
+    }
+  }
+}
+
+// A decorative icon above a status page's heading (P-3, P-4).
+@mixin hero-icon {
+  .hero {
+    display: block;
+    width: 40px;
+    height: 40px;
+    margin-block-end: var(--sd-sys-space-3);
+    color: var(--sd-sys-brand);
+    font-size: 40px;
+
+    &.success {
+      color: var(--sd-sys-success);
+    }
+
+    &.danger {
+      color: var(--sd-sys-danger);
+    }
+  }
+}

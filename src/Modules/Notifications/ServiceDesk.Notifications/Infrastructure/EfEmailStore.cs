@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ServiceDesk.Notifications.Application;
 using ServiceDesk.Notifications.Domain;
@@ -6,11 +8,56 @@ namespace ServiceDesk.Notifications.Infrastructure;
 
 internal sealed class EfEmailStore(NotificationsDbContext db) : IEmailStore
 {
+    /// <summary>Addresses are counted case-insensitively whatever the database's default collation (D-055).</summary>
+    private const string _caseInsensitiveCollation = "Latin1_General_100_CI_AS";
+
     public async Task AddAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(messages);
         db.EmailMessages.AddRange(messages);
         await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// One transaction: an exclusive application lock on the address (by a hash, so the address never appears in a
+    /// lock name or a lock wait), the count, then the INSERT. Concurrent sends to one address queue up on the lock, so
+    /// the limit is exact; other addresses don't wait.
+    /// </summary>
+    public async Task<bool> AddWithinLimitAsync(
+        EmailMessage message, IReadOnlyCollection<string> cappedTemplates, int limit, DateTime since, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        ArgumentNullException.ThrowIfNull(cappedTemplates);
+        var address = message.ToAddress.ToUpperInvariant();
+        var resource = "notifications.auth-email-limit:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(address)));
+        var templates = cappedTemplates.ToList();
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var locked = await db.Database.SqlQuery<int>(
+            $"""
+            DECLARE @result int;
+            EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 10000;
+            SELECT @result AS [Value];
+            """).ToListAsync(cancellationToken);
+        if (locked is not [>= 0])
+        {
+            throw new TimeoutException("The auth-email limit lock was not granted.");
+        }
+
+        var recent = await db.EmailMessages
+            .Where(m => templates.Contains(m.Template)
+                && EF.Functions.Collate(m.ToAddress, _caseInsensitiveCollation) == message.ToAddress
+                && m.CreatedAt >= since)
+            .CountAsync(cancellationToken);
+        if (recent >= limit)
+        {
+            return false; // Disposing the transaction rolls it back, which releases the lock.
+        }
+
+        db.EmailMessages.Add(message);
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
     }
 
     public async Task<int> AddForEventAsync(Guid sourceEventId, IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken)

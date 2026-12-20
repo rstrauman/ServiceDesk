@@ -12,6 +12,12 @@ public static class ProblemCodes
 
     /// <summary>Every failed sign-in, whatever the reason (API_CONTRACTS §2: no enumeration).</summary>
     public const string InvalidCredentials = "invalid-credentials";
+
+    /// <summary>
+    /// An emailed one-time token (verification, reset) is unknown, malformed, expired or not for this user: one answer
+    /// for every reason (API_CONTRACTS §2).
+    /// </summary>
+    public const string InvalidToken = "invalid-token";
     public const string Forbidden = "forbidden";
     public const string NotFound = "not-found";
     public const string MethodNotAllowed = "method-not-allowed";
@@ -32,6 +38,7 @@ public static class ProblemCodes
         [AntiforgeryFailed] = (400, "The request could not be verified. Refresh the page and try again."),
         [Unauthenticated] = (401, "You need to sign in."),
         [InvalidCredentials] = (401, "The email or password is incorrect."),
+        [InvalidToken] = (400, "This link is invalid or has expired."),
         [Forbidden] = (403, "You are not allowed to do this."),
         [NotFound] = (404, "The resource was not found."),
         [MethodNotAllowed] = (405, "This method is not allowed for this resource."),

@@ -1,0 +1,46 @@
+@use '../public-page';
+
+:host {
+  display: block;
+}
+
+@include public-page.messages;
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sd-sys-space-1);
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.resend {
+  @include public-page.primary-action;
+
+  // During the cooldown nothing is in progress: the action is just not available yet.
+  &.cooling {
+    cursor: not-allowed;
+  }
+}
+
+// Icon + text + colour (DESIGN_SYSTEM §7, 1.4.1).
+.confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sd-sys-space-2);
+  margin: var(--sd-sys-space-4) 0 0;
+  font: var(--sd-sys-type-body-md);
+
+  mat-icon {
+    flex: none;
+    color: var(--sd-sys-success);
+  }
+}
+
+.cooldown {
+  margin: var(--sd-sys-space-2) 0 0;
+  color: var(--sd-sys-on-surface-muted);
+  font: var(--sd-sys-type-body-md);
+}

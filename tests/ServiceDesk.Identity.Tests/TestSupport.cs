@@ -10,10 +10,19 @@ using Microsoft.Extensions.Hosting.Internal;
 using ServiceDesk.Directory.Contracts;
 using ServiceDesk.Identity.Domain;
 using ServiceDesk.Identity.Infrastructure;
+using ServiceDesk.Notifications.Contracts;
 using ServiceDesk.SharedKernel.Ids;
 using ServiceDesk.SharedKernel.Persistence;
 
 namespace ServiceDesk.Identity.Tests;
+
+/// <summary>A clock that moves only when a test sets it.</summary>
+internal sealed class SettableTimeProvider(DateTimeOffset now) : TimeProvider
+{
+    public DateTimeOffset Now { get; set; } = now;
+
+    public override DateTimeOffset GetUtcNow() => Now;
+}
 
 internal sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
 {
@@ -60,6 +69,7 @@ internal static class IdentityServices
         services.AddSingleton<IHostEnvironment>(new HostingEnvironment { EnvironmentName = environment });
         services.AddSingleton<IModuleDatabaseProvider, OfflineDatabaseProvider>();
         services.AddScoped<IDirectoryQueries, NoDirectory>(); // The Directory module's contract, as the Host registers it.
+        services.AddScoped<IAuthEmailSender, CapturingAuthEmailSender>(); // Notifications' contract.
         services.AddIdentityModule(configuration);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
@@ -74,6 +84,18 @@ internal static class IdentityServices
         }
 
         return errors.Count == 0 ? IdentityResult.Success : IdentityResult.Failed([.. errors]);
+    }
+}
+
+/// <summary>Notifications' auth-email contract, keeping what was queued.</summary>
+internal sealed class CapturingAuthEmailSender : IAuthEmailSender
+{
+    public List<AuthEmail> Queued { get; } = [];
+
+    public Task QueueAsync(AuthEmail email, CancellationToken cancellationToken)
+    {
+        Queued.Add(email);
+        return Task.CompletedTask;
     }
 }
 

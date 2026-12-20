@@ -1,0 +1,148 @@
+<app-public-layout>
+  @switch (state()) {
+    @case ('verified') {
+      <mat-icon class="hero success" svgIcon="check_circle" aria-hidden="true" />
+    }
+    @case ('invalid') {
+      <mat-icon class="hero danger" svgIcon="link_off" aria-hidden="true" />
+    }
+  }
+  <!-- One h1 whose text follows the state, so focus on it is never lost; after a submit outcome
+       focus moves here. -->
+  <h1 #headingRef tabindex="-1">{{ heading() }}</h1>
+
+  @switch (state()) {
+    @case ('form') {
+      <p class="intro">
+        Choose a password for your account. You'll sign in with it and your email.
+      </p>
+
+      <!-- Focus target for problems (SCREENS §5); read once through focus, no live role. -->
+      <div
+        #messages
+        class="messages"
+        tabindex="-1"
+        [attr.role]="problem() ? 'group' : null"
+        [attr.aria-label]="problem() ? 'Problem setting your password' : null"
+      >
+        @if (problem(); as p) {
+          <sd-problem-banner
+            [problem]="p"
+            [retryAfter]="retryAfter()"
+            live="off"
+            (retry)="retry()"
+          />
+        }
+      </div>
+
+      <form
+        class="form"
+        [formGroup]="form"
+        novalidate
+        [attr.aria-busy]="pending()"
+        (ngSubmit)="submit()"
+      >
+        <mat-form-field appearance="outline" class="password">
+          <mat-label>Password</mat-label>
+          <input
+            #passwordInput
+            matInput
+            [type]="showPassword() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="new-password"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+          />
+          <!-- WCAG 3.3.8 (DESIGN_SYSTEM §7): a "show password" toggle; paste is never blocked,
+               and there is no maxlength attribute, which would cut a pasted password short. -->
+          <button
+            matIconButton
+            matSuffix
+            type="button"
+            class="reveal"
+            aria-label="Show password"
+            matTooltip="Show password"
+            [attr.aria-pressed]="showPassword()"
+            (click)="togglePassword()"
+          >
+            <mat-icon
+              [svgIcon]="showPassword() ? 'visibility_off' : 'visibility'"
+              aria-hidden="true"
+            />
+          </button>
+          <!-- Live length hint (SCREENS §3.1). Not a live region: a change of its state is
+               announced through LiveAnnouncer instead of every keystroke. -->
+          <mat-hint class="length-hint" [class.ok]="lengthState() === 'ok'">
+            @if (lengthState() === 'ok') {
+              <mat-icon svgIcon="check_circle" aria-hidden="true" />
+            }
+            {{ limits.PASSWORD_MIN }}–{{ limits.PASSWORD_MAX }} characters
+          </mat-hint>
+          <mat-hint align="end" class="length-count">
+            {{ passwordLength() === 1 ? '1 character' : passwordLength() + ' characters'
+            }}<span class="sd-visually-hidden">{{ lengthSuffix() }}</span>
+          </mat-hint>
+          @if (serverError(); as message) {
+            <mat-error>{{ message }}</mat-error>
+          } @else if (form.controls.password.hasError('required')) {
+            <mat-error
+              >Enter a password of {{ limits.PASSWORD_MIN }}–{{
+                limits.PASSWORD_MAX
+              }}
+              characters.</mat-error
+            >
+          } @else if (form.controls.password.hasError('minlength')) {
+            <mat-error
+              >Use at least {{ limits.PASSWORD_MIN }} characters (you have
+              {{ passwordLength() }}).</mat-error
+            >
+          } @else if (form.controls.password.hasError('maxlength')) {
+            <mat-error
+              >Use {{ limits.PASSWORD_MAX }} characters or fewer (you have
+              {{ passwordLength() }}).</mat-error
+            >
+          } @else if (form.controls.password.hasError('whitespace')) {
+            <mat-error>Use more than just spaces.</mat-error>
+          }
+        </mat-form-field>
+
+        <!-- Not `disabled` while blocked: it keeps focus and its filled colours (muted), and
+             aria-disabled tells assistive tech it does nothing right now. -->
+        <button
+          #submitButton
+          matButton="filled"
+          type="submit"
+          class="primary"
+          [class.busy]="blocked()"
+          [attr.aria-disabled]="blocked() ? 'true' : null"
+        >
+          @if (pending()) {
+            <mat-progress-spinner mode="indeterminate" diameter="18" aria-hidden="true" />
+            Setting password…
+          } @else {
+            Set password
+          }
+        </button>
+      </form>
+      <p class="alternate">Already set your password? <a routerLink="/login">Sign in</a></p>
+    }
+    @case ('verified') {
+      <p class="intro">Your password is set and your email is verified. Sign in to continue.</p>
+      <a matButton="filled" class="primary" routerLink="/login">Sign in</a>
+    }
+    @case ('invalid') {
+      @if (noLink) {
+        <p class="intro">
+          Open the link from your email again, or enter your email and we'll send you a new one.
+        </p>
+      } @else {
+        <p class="intro">
+          Links work once and expire after 24 hours. Enter your email and we'll send you a new one.
+        </p>
+      }
+      <app-resend-verification />
+      <p class="alternate">Already set your password? <a routerLink="/login">Sign in</a></p>
+    }
+  }
+</app-public-layout>

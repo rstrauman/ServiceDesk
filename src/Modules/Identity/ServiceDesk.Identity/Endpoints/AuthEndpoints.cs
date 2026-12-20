@@ -17,9 +17,24 @@ namespace ServiceDesk.Identity.Endpoints;
 /// </summary>
 internal sealed record LoginRequest(string Email, string Password, bool RememberMe);
 
+/// <summary>The registration body (API_CONTRACTS §2). A missing field binds as null and is a validation error.</summary>
+internal sealed record RegisterRequest(string Email, string Password, string DisplayName)
+{
+    public override string ToString() => "RegisterRequest { }";
+}
+
+/// <summary>From the verification link. <c>userId</c> is a GUID as a string: anything else is an invalid link, not a binding error.</summary>
+internal sealed record VerifyEmailRequest(string UserId, string Token)
+{
+    public override string ToString() => "VerifyEmailRequest { }";
+}
+
+internal sealed record ResendVerificationRequest(string Email);
+
 /// <summary>
-/// <c>/api/auth</c>: sign in, sign out and the current user (API_CONTRACTS §2, SECURITY §1–§3). Login is anonymous
-/// and rate-limited; <c>me</c> and <c>logout</c> need a session. There is no fallback authorization policy: each
+/// <c>/api/auth</c>: sign in, sign out, the current user, and consumer registration with email verification
+/// (API_CONTRACTS §2, SECURITY §1–§3). Login, register, verify-email and resend-verification are anonymous and
+/// rate-limited, and none of the last three signs anyone in; <c>me</c> and <c>logout</c> need a session. There is no fallback authorization policy: each
 /// group says what it needs (API_CONTRACTS §1.2).
 /// </summary>
 internal static class AuthEndpoints
@@ -35,6 +50,27 @@ internal static class AuthEndpoints
             .WithName("Login")
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        auth.MapPost("/register", RegisterAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.AuthEmail)
+            .WithName("Register")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        auth.MapPost("/verify-email", VerifyEmailAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.AuthToken)
+            .WithName("VerifyEmail")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
+
+        auth.MapPost("/resend-verification", ResendVerificationAsync)
+            .AllowAnonymous()
+            .RequireRateLimiting(RateLimitPolicies.AuthEmail)
+            .WithName("ResendVerification")
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         var session = auth.MapGroup(string.Empty).RequireAuthorization();
@@ -94,6 +130,53 @@ internal static class AuthEndpoints
         xsrf.Reissue(http);
 
         return TypedResults.Ok(await currentUser.ForUserAsync(user, cancellationToken));
+    }
+
+    /// <summary>
+    /// Always the same empty <c>202</c> for valid input, whether the email is new, verified or unverified (no
+    /// enumeration); <c>400 validation</c> only from the input itself, before any lookup or hashing.
+    /// </summary>
+    private static async Task<Results<Accepted, ValidationProblem>> RegisterAsync(
+        RegisterRequest request,
+        RegisterHandler register,
+        CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        var email = AccountInput.Email(request.Email, errors);
+        var password = AccountInput.Password(request.Password, errors);
+        var displayName = AccountInput.DisplayName(request.DisplayName, errors);
+        if (email is null || password is null || displayName is null)
+        {
+            return ApiProblem.Validation(errors);
+        }
+
+        _ = await register.HandleAsync(new RegisterCommand(email, password, displayName), cancellationToken);
+        return TypedResults.Accepted((string?)null);
+    }
+
+    /// <summary><c>204</c> when the email is confirmed; one identical <c>400 invalid-token</c> for every failure.</summary>
+    private static async Task<Results<NoContent, ProblemHttpResult>> VerifyEmailAsync(
+        VerifyEmailRequest request,
+        VerifyEmailHandler verify,
+        CancellationToken cancellationToken) =>
+        await verify.HandleAsync(new VerifyEmailCommand(request.UserId, request.Token), cancellationToken)
+            ? TypedResults.NoContent()
+            : ApiProblem.Create(ProblemCodes.InvalidToken);
+
+    /// <summary>Always <c>202</c> for a well-formed email, whether or not a link was sent.</summary>
+    private static async Task<Results<Accepted, ValidationProblem>> ResendVerificationAsync(
+        ResendVerificationRequest request,
+        ResendVerificationHandler resend,
+        CancellationToken cancellationToken)
+    {
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
+        if (AccountInput.Email(request.Email, errors) is not { } email)
+        {
+            return ApiProblem.Validation(errors);
+        }
+
+        _ = await resend.HandleAsync(new ResendVerificationCommand(email), cancellationToken);
+        return TypedResults.Accepted((string?)null);
     }
 
     private static async Task<Results<Ok<CurrentUser>, ProblemHttpResult>> MeAsync(

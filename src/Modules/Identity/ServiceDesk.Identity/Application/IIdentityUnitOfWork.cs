@@ -23,6 +23,22 @@ internal interface IIdentityUnitOfWork
     /// failure count, then the pending audit entries. It never conflicts with a concurrent attempt.
     /// </summary>
     Task SaveLoginAsync(Guid account, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Whether <paramref name="exception"/>, thrown while saving a new user, is SQL Server rejecting a second account
+    /// with the same email or user name (the unique indexes on <c>NormalizedEmail</c> and <c>NormalizedUserName</c>):
+    /// a concurrent registration of the same address got there first.
+    /// </summary>
+    bool IsDuplicateUser(Exception exception);
+
+    /// <summary>Drops every pending change (e.g. a user whose INSERT failed), so nothing retries it.</summary>
+    void DiscardChanges();
+
+    /// <summary>
+    /// Marks the account's email as confirmed in one atomic UPDATE with a new concurrency stamp; confirming twice, or at
+    /// the same moment, is harmless and never conflicts.
+    /// </summary>
+    Task ConfirmEmailAsync(Guid account, CancellationToken cancellationToken);
 }
 
 /// <summary>The SECURITY §2.2 lockout rule, as configured in Identity's options.</summary>

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using ServiceDesk.Identity.Application;
 using ServiceDesk.Identity.Contracts;
 using ServiceDesk.Identity.Domain;
@@ -32,12 +33,20 @@ public static class IdentityModule
         services.AddModuleDbContext<IdentityDbContext>(IdentityDbContext.SchemaName);
 
         // ASP.NET Core Identity's user, role and sign-in managers on the module's context, with the SECURITY §2.2
-        // policy. Token providers come with the stories that use them (B-014, B-015). No passkeys: schema v1.
+        // policy. Each token kind has its own provider: email confirmation here (24 hours, D-054), password reset
+        // with B-015 (1 hour). No passkeys: schema v1.
         services.AddIdentityCore<User>(CredentialPolicy.Configure)
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<IdentityDbContext>()
             .AddSignInManager<ServiceDeskSignInManager>()
-            .AddPasswordValidator<MaximumLengthPasswordValidator>();
+            .AddPasswordValidator<MaximumLengthPasswordValidator>()
+            .AddTokenProvider<EmailConfirmationTokenProvider>(CredentialPolicy.EmailConfirmationTokenProvider);
+
+        // App:PublicBaseUrl, for the links in auth emails (B-014). Checked by ValidateIdentityModule after Build().
+        // Factories, so building the container needs no host environment; only reading the options does.
+        services.AddOptions<AppOptions>().BindConfiguration(AppOptions.SectionName);
+        services.AddSingleton<IPostConfigureOptions<AppOptions>>(sp => new AppOptionsDefaults(sp.GetRequiredService<IHostEnvironment>()));
+        services.AddSingleton<IValidateOptions<AppOptions>>(sp => new AppOptionsValidator(sp.GetRequiredService<IHostEnvironment>()));
 
         // The cookie session (SECURITY §1, §2.2). The Host calls UseAuthentication() at its slot in the pipeline.
         services.AddAuthentication(IdentityConstants.ApplicationScheme)
@@ -86,6 +95,10 @@ public static class IdentityModule
         services.AddScoped<LoginHandler>();
         services.AddScoped<LogoutHandler>();
         services.AddScoped<CurrentUserQuery>();
+        services.AddSingleton<AccountEmails>();
+        services.AddScoped<RegisterHandler>();
+        services.AddScoped<VerifyEmailHandler>();
+        services.AddScoped<ResendVerificationHandler>();
 
         services.AddReferenceSeeder<RolesSeeder>();
         services.AddReferenceSeeder<FirstAdminSeeder>();
@@ -98,7 +111,9 @@ public static class IdentityModule
     /// <list type="bullet">
     /// <item><c>Identity:AuditEmailHashKey</c> comes from a configuration file, is not base64 of at least 32 bytes,
     /// or is missing outside Development (D-049);</item>
-    /// <item><c>Seeding:Admin:Password</c> is set in a configuration file such as <c>appsettings*.json</c> (D-047).</item>
+    /// <item><c>Seeding:Admin:Password</c> is set in a configuration file such as <c>appsettings*.json</c> (D-047);</item>
+    /// <item><c>App:PublicBaseUrl</c> is not an absolute URL, or outside Development is missing or not <c>https</c>
+    /// (B-014), with an <see cref="OptionsValidationException"/>.</item>
     /// </list>
     /// Skipped for the build-time OpenAPI export, which runs without configuration.
     /// </summary>
@@ -113,6 +128,7 @@ public static class IdentityModule
 
         _ = app.Services.GetRequiredService<AuditEmailHashKey>();
         _ = FirstAdminSettings.Read(app.Services.GetRequiredService<IConfiguration>(), ConfigurationOrigins.DefaultUserSecretsRoot());
+        _ = app.Services.GetRequiredService<IOptions<AppOptions>>().Value;
         return app;
     }
 

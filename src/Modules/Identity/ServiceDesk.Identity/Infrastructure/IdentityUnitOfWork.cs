@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using ServiceDesk.Identity.Application;
 
@@ -5,6 +6,11 @@ namespace ServiceDesk.Identity.Infrastructure;
 
 internal sealed class IdentityUnitOfWork(IdentityDbContext db, TimeProvider time) : IIdentityUnitOfWork
 {
+    private const int _duplicateKeyRow = 2601; // Unique index.
+    private const int _uniqueConstraint = 2627; // UNIQUE constraint.
+
+    private static readonly string[] _uniqueUserIndexes = ["'IX_Users_NormalizedEmail'", "'IX_Users_NormalizedUserName'"];
+
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 
     public async Task SaveFailedLoginAsync(Guid? accountToCount, LockoutPolicy policy, Action<bool> addAuditEntries, CancellationToken cancellationToken)
@@ -51,5 +57,19 @@ internal sealed class IdentityUnitOfWork(IdentityDbContext db, TimeProvider time
                 cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+    }
+
+    public bool IsDuplicateUser(Exception exception) =>
+        exception is DbUpdateException { InnerException: SqlException { Number: _duplicateKeyRow or _uniqueConstraint } sql }
+        && _uniqueUserIndexes.Any(index => sql.Message.Contains(index, StringComparison.Ordinal));
+
+    public void DiscardChanges() => db.ChangeTracker.Clear();
+
+    public async Task ConfirmEmailAsync(Guid account, CancellationToken cancellationToken)
+    {
+        var stamp = Guid.NewGuid().ToString();
+        await db.Users
+            .Where(u => u.Id == account)
+            .ExecuteUpdateAsync(u => u.SetProperty(x => x.EmailConfirmed, true).SetProperty(x => x.ConcurrencyStamp, stamp), cancellationToken);
     }
 }

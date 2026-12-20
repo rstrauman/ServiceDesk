@@ -17,6 +17,12 @@ internal static class CredentialPolicy
 
     public static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
+    /// <summary>The name of the dedicated email-confirmation token provider (B-014); no other token uses it.</summary>
+    public const string EmailConfirmationTokenProvider = "EmailConfirmation";
+
+    /// <summary>How long an email verification link works (D-054). An expired link can be resent.</summary>
+    public static readonly TimeSpan EmailVerificationTokenLifetime = TimeSpan.FromHours(24);
+
     /// <summary>
     /// The user name is the email (D-049): ASCII letters and digits, the RFC 5322 <c>atext</c> specials, <c>.</c> and
     /// <c>@</c>. Spaces and non-ASCII characters stay out.
@@ -42,6 +48,9 @@ internal static class CredentialPolicy
         // A self-registered requester signs in only after verifying the email (SECURITY §2.1). The first admin and
         // invited users are created confirmed.
         options.SignIn.RequireConfirmedEmail = true;
+
+        // Email confirmation tokens come from their own 24-hour provider (D-054), never the default one.
+        options.Tokens.EmailConfirmationTokenProvider = EmailConfirmationTokenProvider;
 
         options.User.RequireUniqueEmail = true;
         options.User.AllowedUserNameCharacters = UserNameCharacters;

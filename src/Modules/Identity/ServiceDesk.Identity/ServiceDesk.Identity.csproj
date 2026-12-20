@@ -8,5 +8,7 @@
   <ItemGroup>
     <!-- /api/auth/me lists the user's teams through Directory's Contracts only (D-021). -->
     <ProjectReference Include="../../Directory/ServiceDesk.Directory/ServiceDesk.Directory.csproj" />
+    <!-- Registration and verification queue auth emails through Notifications' Contracts only (D-047). -->
+    <ProjectReference Include="../../Notifications/ServiceDesk.Notifications/ServiceDesk.Notifications.csproj" />
   </ItemGroup>
 </Project>

@@ -21,12 +21,19 @@ public interface IAuthEmailSender
     Task QueueAsync(AuthEmail email, CancellationToken cancellationToken);
 }
 
-/// <summary>The kinds of auth email; the name is stored as the message's <c>Template</c>.</summary>
+/// <summary>
+/// The kinds of auth email; the name is stored as the message's <c>Template</c> (the WORKFLOWS §5 template names).
+/// Every kind is secret (D-047), including <see cref="AccountAlreadyExists"/>, which carries no token.
+/// </summary>
 public enum AuthEmailKind
 {
-    EmailVerification,
+    /// <summary>A self-registered account's email verification link (B-014).</summary>
+    VerifyEmail,
     PasswordReset,
     Invitation,
+
+    /// <summary>Someone tried to register with the address of an existing account (B-014, no enumeration).</summary>
+    AccountAlreadyExists,
 }
 
 /// <summary>

@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using ServiceDesk.IntegrationTests.Http;
 
 namespace ServiceDesk.IntegrationTests.Identity;
@@ -69,6 +70,61 @@ public sealed class IdentityStartupTests(ProductionHostFactory production) : ICl
         using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Production", "")]
+    [InlineData("Staging", "")]
+    [InlineData("Production", "http://servicedesk.test")]
+    [InlineData("Production", "servicedesk.test")]
+    [InlineData("Production", "/app")]
+    [InlineData("Production", "ftp://servicedesk.test")]
+    [InlineData("Production", "https://servicedesk.test/?x=1")]
+    [InlineData("Production", "https://user:pw@servicedesk.test")]
+    public void B014_PublicBaseUrl_must_be_an_absolute_https_url_outside_Development(string environment, string value)
+    {
+        using var factory = production.WithWebHostBuilder(b => b
+            .UseEnvironment(environment)
+            .ConfigureAppConfiguration(c => c.AddInMemoryCollection(new Dictionary<string, string?> { [TestSecrets.PublicBaseUrlSetting] = value })));
+
+        var error = Assert.ThrowsAny<Exception>(() => factory.CreateClient());
+
+        Assert.Contains(Flatten(error), e => e is Microsoft.Extensions.Options.OptionsValidationException
+            && e.Message.StartsWith("App:PublicBaseUrl ", StringComparison.Ordinal)
+            && e.Message.Contains($"environment: {environment}", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("https://servicedesk.test")]
+    [InlineData("https://servicedesk.test/desk/")]
+    public async Task B014_Production_starts_with_an_https_PublicBaseUrl(string value)
+    {
+        using var factory = production.WithWebHostBuilder(b => b.ConfigureAppConfiguration(c =>
+            c.AddInMemoryCollection(new Dictionary<string, string?> { [TestSecrets.PublicBaseUrlSetting] = value })));
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    // Without a setting Development starts, and its links go to the Angular dev server (asserted on the queued email
+    // in RegistrationEndpointsTests); a malformed value still stops it.
+    [Fact]
+    public async Task B014_Development_starts_without_PublicBaseUrl_and_still_rejects_a_malformed_one()
+    {
+        using (var development = new ServiceDeskFactory())
+        {
+            using var client = development.CreateClient();
+            Assert.Null(development.Services.GetRequiredService<IConfiguration>()[TestSecrets.PublicBaseUrlSetting]);
+            using var response = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        }
+
+        using var bad = new ServiceDeskFactory().WithWebHostBuilder(b => b.ConfigureAppConfiguration(c =>
+            c.AddInMemoryCollection(new Dictionary<string, string?> { [TestSecrets.PublicBaseUrlSetting] = "localhost:4200" })));
+        var error = Assert.ThrowsAny<Exception>(() => bad.CreateClient());
+        Assert.Contains(Flatten(error), e => e.Message.StartsWith("App:PublicBaseUrl must be an absolute https or http URL", StringComparison.Ordinal));
     }
 
     private static IEnumerable<Exception> Flatten(Exception error)

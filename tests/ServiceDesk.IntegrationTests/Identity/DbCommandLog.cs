@@ -15,17 +15,30 @@ internal sealed class DbCommandLog
 {
     private readonly ConcurrentQueue<string> _entries = new();
     private Func<Task>? _beforeEachUpdate;
+    private Func<string, Task>? _beforeEachCommand;
 
     public IReadOnlyList<string> Entries => [.. _entries];
 
     /// <summary>Runs just before every command that contains an UPDATE: e.g. another request saving first, every time.</summary>
     public void BeforeEachUpdate(Func<Task> action) => _beforeEachUpdate = action;
 
+    /// <summary>
+    /// Runs just before every command, with its description (e.g. <c>SELECT</c>, <c>INSERT</c>): e.g. a concurrent
+    /// request committing at exactly that point.
+    /// </summary>
+    public void BeforeEachCommand(Func<string, Task> action) => _beforeEachCommand = action;
+
     public void Clear() => _entries.Clear();
 
     private async Task RecordAsync(DbCommand command)
     {
-        _entries.Enqueue(Describe(command));
+        var description = Describe(command);
+        _entries.Enqueue(description);
+        if (_beforeEachCommand is { } before)
+        {
+            await before(description);
+        }
+
         if (command.CommandText.Contains("UPDATE", StringComparison.Ordinal) && _beforeEachUpdate is { } action)
         {
             await action();

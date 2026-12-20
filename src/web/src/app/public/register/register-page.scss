@@ -15,8 +15,9 @@
   }
 }
 
+// Clear of the email field's error line above it.
 .password-note {
-  margin: 0 0 var(--sd-sys-space-4);
+  margin: var(--sd-sys-space-2) 0 var(--sd-sys-space-4);
   font: var(--sd-sys-type-body-md);
 }
 
